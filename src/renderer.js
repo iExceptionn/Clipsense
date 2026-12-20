@@ -32,6 +32,8 @@ function renderState() {
   $('nav-theme').title = themeAction;
   $('nav-theme').setAttribute('aria-label', themeAction);
   $('video-dir').textContent = state.videoDir;
+  $('taste-count').textContent = state.tasteCount ? t('tasteCount', { count: state.tasteCount }) : t('tasteEmpty');
+  $('taste-forget').disabled = !state.tasteCount;
   $('version').textContent = t('version', { version: state.version });
   renderChanges();
   homeTimeline.setTheme(state.theme);
@@ -114,6 +116,12 @@ function renderUpdate() {
   $('check').disabled = ['checking', 'downloading', 'disabled'].includes(update.state);
 }
 
+// Het aantal geleerde keuzes verandert in de Clipper, dus vraag het op bij het openen van het profiel.
+async function refreshTaste() {
+  state.tasteCount = (await api.state()).tasteCount;
+  renderState();
+}
+
 function showPage(page) {
   for (const name of PAGES) $(name).hidden = page !== name;
   if (page === 'home') homeTimeline.run();
@@ -129,6 +137,7 @@ function showPage(page) {
     $('claude-key').value = '';
     $('claude-error').textContent = '';
     refreshClaudeCode();
+    refreshTaste();
   }
 }
 
@@ -259,6 +268,10 @@ async function folderAction(action) {
   $('dir-error').textContent = result.error ? t(result.error) : '';
 }
 $('change-dir').onclick = () => folderAction(api.chooseVideoDir);
+$('taste-forget').onclick = async () => {
+  state = await api.forgetTaste();
+  renderState();
+};
 $('open-dir').onclick = () => folderAction(api.openVideoDir);
 
 $('claude-form').onsubmit = async (event) => {

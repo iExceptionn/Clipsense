@@ -2,6 +2,7 @@
 const clipperPage = (() => {
   const clipper = api.clipper;
   const STEPS = { youtube: ['tools', 'info', 'download', 'listen', 'moments'], file: ['tools', 'listen', 'moments'] };
+  const THOROUGH_STEPS = ['look', 'judge'];
   const SAVE_DELAY_MS = 400;
   const MAX_UNDO = 100;
   const NEW_CLIP_SECONDS = 30;
@@ -324,7 +325,7 @@ const clipperPage = (() => {
   }
 
   function renderProgress() {
-    const { status, error, progress, sourceType } = project;
+    const { status, error, progress, sourceType, mode } = project;
     const failed = status === 'error' || status === 'ready';
     $('clip-progress').querySelector('h1').textContent = project.title;
     $('progress-text').textContent = failed ? t(error ?? (sourceType === 'file' ? 'clipFileMissing' : 'clipDownloadMissing')) : status === 'queued' ? t('clipQueued') : '';
@@ -332,7 +333,7 @@ const clipperPage = (() => {
     $('progress-retry').hidden = !failed;
     $('progress-cancel').hidden = failed;
     $('progress-steps').hidden = failed || status === 'queued';
-    const steps = STEPS[sourceType];
+    const steps = [...STEPS[sourceType], ...(mode === 'thorough' ? THOROUGH_STEPS : [])];
     const now = steps.indexOf(progress?.step);
     $('progress-steps').replaceChildren(...steps.map((step, i) => {
       const item = element('li', i < now ? 'done' : i === now ? 'now' : '');
@@ -344,7 +345,7 @@ const clipperPage = (() => {
   }
 
   async function add(action) {
-    const { error, ids } = await action({ format: checked('new-format'), length: checked('new-length') });
+    const { error, ids } = await action({ format: checked('new-format'), length: checked('new-length'), mode: checked('new-mode') });
     $('clip-form-error').textContent = error ? t(error) : '';
     if (!ids.length) return;
     $('clip-links').value = '';
@@ -363,6 +364,10 @@ const clipperPage = (() => {
     event.preventDefault();
     $('clip-form').requestSubmit();
   };
+  function renderModeHint() {
+    $('mode-hint').textContent = t(checked('new-mode') === 'fast' ? 'clipFastHint' : 'clipThoroughHint');
+  }
+  for (const input of document.querySelectorAll('[name=new-mode]')) input.onchange = renderModeHint;
   $('clip-links').oninput = () => { $('clip-form-error').textContent = ''; };
   $('clip-file').onclick = () => add((options) => clipper.addFile(options));
   $('library-new').onclick = () => {
@@ -437,13 +442,16 @@ const clipperPage = (() => {
     if (shownClip !== selectedId || document.activeElement !== $(id)) $(id).value = value;
   }
 
+  // Een sterk begin en een sterke clou wegen het zwaarst.
+  const scoreOf = ({ score: { hook, payoff, clear } }) => Math.round((hook * 0.35 + payoff * 0.35 + clear * 0.3) * 10);
+
   function renderClipList() {
     const hadFocus = $('clip-list').contains(document.activeElement);
     $('clip-list').replaceChildren(...project.clips.map((clip) => {
       const button = element('button');
       button.type = 'button';
       if (clip.id === selectedId) button.setAttribute('aria-current', 'true');
-      button.append(element('b', '', clipTitle(clip)), element('small', '', `${formatTime(clip.start)}, ${Math.round(clip.end - clip.start)} sec`));
+      button.append(element('b', '', clipTitle(clip)), element('small', '', `${formatTime(clip.start)}, ${Math.round(clip.end - clip.start)} sec${clip.score ? `, ${t('clipScore', { score: scoreOf(clip) })}` : ''}`));
       button.onclick = () => selectClip(clip.id);
       const row = element('li');
       row.append(button);
@@ -471,6 +479,7 @@ const clipperPage = (() => {
       setField('clip-title', clip.title);
       $('clip-title').placeholder = clipTitle(clip);
       $('clip-reason').textContent = clip.origin === 'loud' ? t('clipLoudReason') : clip.reason;
+      $('clip-score').textContent = clip.score ? t('clipGrades', clip.score) : '';
       setField('clip-start', formatTime(clip.start, true));
       setField('clip-end', formatTime(clip.end, true));
       setField('clip-text', clip.text);
@@ -717,6 +726,7 @@ const clipperPage = (() => {
   return {
     showNew,
     render() {
+      renderModeHint();
       renderLibrary();
       renderPlay();
       renderContent();

@@ -15,7 +15,7 @@ npm start
 
 ## Hoe het clippen werkt
 
-De code staat in `src/clipper/`. Bij de eerste video haalt Clipsense [yt-dlp](https://github.com/yt-dlp/yt-dlp) en [ffmpeg](https://ffmpeg.org) op, met controle van het SHA-256-controlegetal. ffmpeg wordt overgeslagen als het al op de pc staat. Claude krijgt de kijkpieken, reacties, hoofdstukken, harde momenten en ondertitels, en kiest daaruit de clips.
+De code staat in `src/clipper/`. Bij de eerste video haalt Clipsense [yt-dlp](https://github.com/yt-dlp/yt-dlp) en [ffmpeg](https://ffmpeg.org) op, met controle van het SHA-256-controlegetal. ffmpeg wordt overgeslagen als het al op de pc staat. Claude krijgt de kijkpieken, reacties, hoofdstukken, harde momenten en ondertitels, en zoekt daarin kandidaten. Bij grondig zoeken vergelijkt hij die in een tweede ronde met beelden en de tekst per zin. `taste.js` geeft eerdere keuzes van de gebruiker mee als voorbeeld.
 
 Projecten staan in `%APPDATA%\Clipsense\projects`. Gedownloade video's en geëxporteerde clips staan in de videomap van de gebruiker.
 

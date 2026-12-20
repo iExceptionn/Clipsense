@@ -35,8 +35,10 @@ function readJson(target) {
 function load() {
   fs.mkdirSync(root(), { recursive: true });
   for (const id of fs.readdirSync(root())) {
-    const project = readJson(dataFile(id, 'project.json'));
-    if (project?.id !== id) continue;
+    const saved = readJson(dataFile(id, 'project.json'));
+    if (saved?.id !== id) continue;
+    // Projecten van voor versie 0.6.0 hebben deze velden nog niet.
+    const project = { mode: 'thorough', suggestions: [], exported: {}, ...saved };
     projects.set(id, project);
   }
 }
@@ -49,13 +51,14 @@ function get(id) {
 
 const save = (project) => writeJson(dataFile(project.id, 'project.json'), project);
 
-function create({ source, title = '', format, length }) {
+function create({ source, title = '', format, length, mode }) {
   const id = randomUUID();
   const project = {
     id, source, title,
     channel: '', duration: 0,
     format: FORMATS.includes(format) ? format : FORMATS[0],
     length: length in LENGTHS ? length : 'normal',
+    mode: mode === 'fast' ? 'fast' : 'thorough',
     // Vast bij het aanmaken, zodat een andere videomap bestaande projecten niet breekt.
     mediaDir: source.type === 'file' ? null : path.join(settings.get().videoDir, 'Clipsense bronvideo\'s', id),
     videoFile: source.type === 'file' ? source.file : null,
@@ -63,6 +66,8 @@ function create({ source, title = '', format, length }) {
     archived: false, locked: false,
     createdAt: Date.now(), openedAt: Date.now(),
     clips: [],
+    // Wat Clipsense voorstelde en wat geëxporteerd is; taste.js leert van het verschil.
+    suggestions: [], exported: {},
   };
   projects.set(id, project);
   save(project);
@@ -84,6 +89,7 @@ function cleanClip(clip, duration) {
     focus: number(clip.focus, 0, 1, 0.5),
     text: text(clip.text, 160),
     textPosition: TEXT_POSITIONS.includes(clip.textPosition) ? clip.textPosition : 'top',
+    score: clip.score ? { hook: number(clip.score.hook, 1, 10, 1), payoff: number(clip.score.payoff, 1, 10, 1), clear: number(clip.score.clear, 1, 10, 1) } : null,
   };
 }
 
@@ -145,7 +151,7 @@ function details(id) {
   const project = get(id);
   return {
     ...summary(project),
-    format: project.format, clips: project.clips,
+    format: project.format, mode: project.mode, clips: project.clips,
     video: url(project.videoFile),
     waveform: readJson(dataFile(id, 'waveform.json')),
     heatmap: readJson(dataFile(id, 'info.json'))?.heatmap ?? [],

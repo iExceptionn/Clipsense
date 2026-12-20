@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const jobs = require('./jobs');
 const library = require('./library');
+const taste = require('./taste');
 const youtube = require('./youtube');
 
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'm4v'];
@@ -40,7 +41,10 @@ async function addFile(window, options) {
 async function remove(id) {
   if (library.get(id).locked) return 'clipLocked';
   if (jobs.isBusy(id)) return 'clipBusy';
-  return library.remove(id);
+  const choices = taste.fromProject(library.get(id));
+  const error = await library.remove(id);
+  if (!error) taste.keep(choices);
+  return error;
 }
 
 function start(getWindow) {
@@ -72,4 +76,4 @@ function start(getWindow) {
   });
 }
 
-module.exports = { start, stop: jobs.stopAll };
+module.exports = { start, stop: jobs.stopAll, tasteCount: taste.count, forgetTaste: taste.forget };

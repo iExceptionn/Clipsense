@@ -62,7 +62,7 @@ function disconnect() {
 }
 
 // Stelt Claude een vraag en geeft het antwoord terug in de vorm van het schema.
-async function ask({ prompt, schema, signal }) {
+async function ask({ content, schema, signal, quality }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   if (!apiKey) throw fail('claudeNotConnected');
   let message;
@@ -71,11 +71,11 @@ async function ask({ prompt, schema, signal }) {
       model: MODEL,
       max_tokens: 32_000,
       thinking: { type: 'adaptive' },
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      output_config: { effort: quality === 'quick' ? 'medium' : 'high', format: { type: 'json_schema', schema } },
       // Weigert het veiligheidsfilter onterecht, dan neemt een ander model de vraag over.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content }],
     }, { signal }).finalMessage();
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw fail('claudeKeyInvalid');

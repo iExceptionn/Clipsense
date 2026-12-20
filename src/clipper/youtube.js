@@ -73,7 +73,17 @@ function pickSubtitles(raw) {
 function parseSubtitles(data) {
   return (data?.events ?? [])
     .filter((event) => event.segs)
-    .map((event) => ({ start: event.tStartMs / 1000, text: event.segs.map((part) => part.utf8 ?? '').join('').replace(/\s+/g, ' ').trim() }))
+    .map(({ tStartMs, dDurationMs = 0, segs }) => {
+      const line = {
+        start: tStartMs / 1000, end: (tStartMs + dDurationMs) / 1000,
+        text: segs.map((part) => part.utf8 ?? '').join('').replace(/\s+/g, ' ').trim(),
+      };
+      // Automatische ondertitels hebben een tijd per woord.
+      if (segs.some((part) => part.tOffsetMs)) {
+        line.words = segs.filter((part) => part.utf8?.trim()).map((part) => [(tStartMs + (part.tOffsetMs ?? 0)) / 1000, part.utf8.trim()]);
+      }
+      return line;
+    })
     .filter((line) => line.text);
 }
 

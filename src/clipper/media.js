@@ -8,11 +8,15 @@ const SAMPLE_RATE = 8000;
 const WAVE_RATE = 10;
 
 async function probe({ ffprobe }, file, { signal } = {}) {
-  const output = await run(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', file], { signal });
+  const output = await run(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height:stream_side_data=rotation', '-of', 'json', file], { signal });
   const { format, streams = [] } = JSON.parse(output);
+  const picture = streams.find((stream) => stream.codec_type === 'video');
+  // Telefoons draaien het beeld vaak pas bij het afspelen.
+  const turned = picture?.side_data_list?.some(({ rotation }) => Math.abs(rotation) % 180 === 90);
   return {
     duration: Number(format?.duration) || 0,
-    hasVideo: streams.some((stream) => stream.codec_type === 'video'),
+    hasVideo: Boolean(picture),
+    size: { width: (turned ? picture?.height : picture?.width) ?? 0, height: (turned ? picture?.width : picture?.height) ?? 0 },
     hasAudio: streams.some((stream) => stream.codec_type === 'audio'),
   };
 }
@@ -45,6 +49,18 @@ async function waveform({ ffmpeg }, file, { signal }) {
 
 async function thumbnail({ ffmpeg }, file, target, duration, { signal }) {
   await run(ffmpeg, ['-v', 'error', '-y', '-ss', String(duration * 0.2), '-i', file, '-vf', 'thumbnail=50,scale=320:180:force_original_aspect_ratio=increase,crop=320:180', '-frames:v', '1', target], { signal });
+}
+
+// Negen beelden uit een stuk video in één plaatje, zodat Claude kan zien wat er gebeurt.
+async function frames({ ffmpeg }, file, { start, end }, { signal }) {
+  const step = (end - start) / 9;
+  const image = await run(ffmpeg, [
+    '-v', 'error', '-ss', start.toFixed(3), '-t', (end - start).toFixed(3), '-i', file, '-an',
+    '-vf', `fps=1/${step.toFixed(4)}:start_time=0:round=down,scale=384:384:force_original_aspect_ratio=decrease:force_divisible_by=2,tile=3x3`,
+    '-frames:v', '1', '-q:v', '5', '-f', 'mjpeg', '-',
+  ], { signal });
+  if (!image.length) throw new Error('Geen beelden gevonden');
+  return { image, times: Array.from({ length: 9 }, (_item, i) => start + step * (i + 0.5)) };
 }
 
 function videoFilter(format, { fit, focus }) {
@@ -99,4 +115,4 @@ function freePath(dir, name) {
   }
 }
 
-module.exports = { WAVE_RATE, probe, waveform, thumbnail, exportClip, safeName, freePath };
+module.exports = { SIZES, WAVE_RATE, probe, frames, waveform, thumbnail, exportClip, safeName, freePath };

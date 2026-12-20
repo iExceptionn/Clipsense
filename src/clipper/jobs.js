@@ -9,11 +9,12 @@ const settings = require('../settings');
 const library = require('./library');
 const media = require('./media');
 const moments = require('./moments');
+const taste = require('./taste');
 const tools = require('./tools');
 const youtube = require('./youtube');
 
 // Deel van de totale voortgang waarop elke stap begint en eindigt, naar hoe lang hij meestal duurt.
-const STEP_RANGE = { tools: [0, 5], info: [5, 15], download: [15, 75], listen: [75, 85], moments: [85, 100] };
+const STEP_RANGE = { tools: [0, 5], info: [5, 15], download: [15, 70], listen: [70, 78], moments: [78, 88], look: [88, 92], judge: [92, 100] };
 
 let notify = () => {};
 const queue = [];
@@ -143,7 +144,7 @@ async function processProject(project, signal) {
   }
 
   progress('listen');
-  const { duration, hasVideo, hasAudio } = await media.probe(programs, project.videoFile, { signal }).catch((error) => {
+  const { duration, hasVideo, hasAudio, size } = await media.probe(programs, project.videoFile, { signal }).catch((error) => {
     throw signal.aborted ? error : fail('clipNoVideo');
   });
   if (!hasVideo || !duration) throw fail('clipNoVideo');
@@ -159,35 +160,59 @@ async function processProject(project, signal) {
     await media.thumbnail(programs, project.videoFile, thumb, duration, { signal }).catch((error) => console.error('Plaatje maken mislukt:', error.message));
   }
 
-  if (!project.analyzed) {
-    progress('moments');
-    await findMoments(project, info, levels, signal);
-  }
+  if (!project.analyzed) await findMoments(project, info, levels, { programs, size, signal });
 }
 
 // Lukt Claude niet, dan blijft de video gewoon te bewerken en staat de reden erbij.
-async function findMoments(project, info, levels, signal) {
-  const range = library.LENGTHS[project.length];
-  const { duration } = project;
-  let suggestions;
-  if (info && moments.hasViewerSignals(info)) {
-    const ask = settings.get().claudeMode === 'apiKey' ? claude.ask : claudeCode.ask;
-    try {
-      suggestions = await moments.suggest(ask, info, levels, { duration, range, language: settings.get().language, signal });
-    } catch (error) {
-      if (signal.aborted) throw error;
-      console.error('Momenten zoeken mislukt:', error.message);
-      project.notice = error.code?.startsWith?.('claude') ? error.code : 'claudeUnavailable';
-      return;
-    }
-  } else {
-    suggestions = moments.loudSuggestions(moments.loudPeaks(levels), duration, range);
+async function findMoments(project, info, levels, { programs, size, signal }) {
+  const { duration, mode, format, videoFile, clips, suggestions } = project;
+  const thorough = mode === 'thorough';
+  const [width, height] = media.SIZES[format];
+  const limit = createLimit(4);
+  let found;
+  try {
+    found = await moments.search(settings.get().claudeMode === 'apiKey' ? claude.ask : claudeCode.ask, info, levels, {
+      duration, thorough, size, signal,
+      range: library.LENGTHS[project.length], ratio: width / height,
+      language: settings.get().language, taste: taste.prompt(),
+      // Wat er al staat of eerder is weggegooid, hoeft niet nog eens.
+      avoid: [...clips, ...suggestions],
+      onStep: progress,
+      getFrames: (candidate) => limit(() => media.frames(programs, videoFile, candidate, { signal }).catch((error) => {
+        if (signal.aborted) throw error;
+        console.error('Beelden voor Claude maken mislukt:', error.message);
+        return null;
+      })),
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.error('Momenten zoeken mislukt:', error.message);
+    project.notice = error.code?.startsWith?.('claude') ? error.code : 'claudeUnavailable';
+    return;
   }
-  // Eigen clips en clips die al bewerkt zijn blijven staan; dezelfde momenten komen niet dubbel.
-  const fresh = suggestions.filter(({ start, end }) => !project.clips.some((clip) => Math.min(end, clip.end) - Math.max(start, clip.start) > (end - start) / 2));
-  project.clips.push(...fresh.map((clip) => library.cleanClip(clip, duration)));
+  const fresh = found.clips.map((clip) => library.cleanClip(clip, duration));
+  clips.push(...fresh);
+  suggestions.push(...fresh.map(({ id, start, end, title }) => ({ id, start, end, title, quote: quote(project, start, end), at: Date.now() })));
   project.analyzed = true;
-  project.notice = fresh.length ? null : 'clipNothingFound';
+  project.notice = found.error ?? (fresh.length ? null : 'clipNothingFound');
+}
+
+const quote = (project, start, end) => moments.quote(library.readJson(library.dataFile(project.id, 'info.json'))?.transcript ?? [], start, end);
+
+// Laat hooguit `count` taken tegelijk lopen.
+function createLimit(count) {
+  let running = 0;
+  const waiting = [];
+  return async (task) => {
+    if (running >= count) await new Promise((resolve) => waiting.push(resolve));
+    else running += 1;
+    try {
+      return await task();
+    } finally {
+      if (waiting.length) waiting.shift()();
+      else running -= 1;
+    }
+  };
 }
 
 function searchAgain(id) {
@@ -236,6 +261,9 @@ async function exportClip(id, clipId, overlay) {
     await media.exportClip(programs, { file: project.videoFile, clip, format: project.format, overlay: overlay && Buffer.from(overlay), target }, {
       signal, onPercent: (percent) => notify({ type: 'export', id, clipId, percent }),
     });
+    const { start, end, title } = clip;
+    project.exported[clipId] = { start, end, title, quote: quote(project, start, end), at: Date.now() };
+    library.save(project);
     return { error: null, file: target };
   } catch (error) {
     if (signal.aborted) return { error: 'clipCancelled' };

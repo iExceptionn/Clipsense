@@ -54,11 +54,13 @@ textarea { font: inherit; color: inherit; padding: 12px 14px; border-radius: 12p
 #clip-new { min-height: 0; overflow: auto; padding: 24px var(--edge) 40px; display: grid; }
 #clip-form { width: 100%; max-width: 760px; margin: auto 0; display: grid; gap: 24px; }
 #clip-form h1 { font-size: clamp(34px, 4.6vw, 60px); }
-#clip-form label[for], legend { display: block; margin-bottom: 8px; padding: 0; font-weight: 700; }
+#clip-form label[for], legend, .legend { display: block; margin-bottom: 8px; padding: 0; font-weight: 700; }
 #clip-links-hint { margin-top: 6px; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .choices { display: flex; flex-wrap: wrap; gap: 24px 40px; }
 .choices .segments { width: fit-content; }
+.mode { margin-top: 20px; }
+#mode-hint { margin-top: 6px; max-width: 40ch; }
 .formats { display: flex; gap: 10px; }
 .formats label { position: relative; cursor: pointer; }
 .formats input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -113,7 +115,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 #clips h2 { font-size: 15px; font-weight: 700; }
 #clips > .row button { flex: 1; padding: 0 10px; }
 #clip-list { flex: none; max-height: 34%; min-height: 60px; overflow: auto; }
-#clip-list:empty, #editor-notice:empty, #clip-reason:empty { display: none; }
+#clip-list:empty, #editor-notice:empty, #clip-reason:empty, #clip-score:empty { display: none; }
 #clip-list button { width: 100%; min-height: 58px; padding: 8px 12px; display: grid; border-color: transparent; text-align: left; line-height: 1.35; font-variant-numeric: tabular-nums; }
 #clip-list b { overflow: hidden; text-overflow: ellipsis; }
 #clip-list small { font-weight: 400; }

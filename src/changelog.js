@@ -2,6 +2,25 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.6.0',
+    date: '2026-12-20',
+    title: { en: 'Claude watches along', nl: 'Claude kijkt mee' },
+    changes: {
+      en: [
+        'Claude now looks at the picture too, and compares the best candidates before choosing.',
+        'Clips start and end neatly between two sentences.',
+        'Every clip gets a score for its opening, its payoff and how easy it is to follow.',
+        'Clipsense learns from the clips you export and delete.',
+      ],
+      nl: [
+        'Claude bekijkt nu ook het beeld en vergelijkt de beste kandidaten voordat hij kiest.',
+        'Clips beginnen en eindigen netjes tussen twee zinnen.',
+        'Elke clip krijgt een score voor het begin, de clou en hoe goed hij te volgen is.',
+        'Clipsense leert van de clips die je exporteert en verwijdert.',
+      ],
+    },
+  },
+  {
     version: '0.5.0',
     date: '2026-12-20',
     title: { en: 'The Clipper is here', nl: 'De Clipper is er' },

@@ -103,6 +103,14 @@
                 <label><input type="radio" name="new-length" value="normal" checked><span data-t="clipNormal"></span></label>
                 <label><input type="radio" name="new-length" value="long"><span data-t="clipLong"></span></label>
               </div>
+              <div class="mode" role="radiogroup" aria-labelledby="mode-label">
+                <span id="mode-label" class="legend" data-t="clipMode"></span>
+                <div class="segments">
+                  <label><input type="radio" name="new-mode" value="thorough" checked><span data-t="clipThorough"></span></label>
+                  <label><input type="radio" name="new-mode" value="fast"><span data-t="clipFast"></span></label>
+                </div>
+                <p id="mode-hint" class="note"></p>
+              </div>
             </fieldset>
           </div>
           <span id="clip-form-error" class="note error" role="alert"></span>
@@ -184,6 +192,7 @@
           <div id="inspector">
             <label><span data-t="clipTitleLabel"></span><input id="clip-title" type="text" maxlength="120" autocomplete="off"></label>
             <p id="clip-reason" class="note"></p>
+            <p id="clip-score" class="note"></p>
             <div class="pair">
               <label><span data-t="clipStart"></span><input id="clip-start" type="text" autocomplete="off" spellcheck="false"></label>
               <label><span data-t="clipEnd"></span><input id="clip-end" type="text" autocomplete="off" spellcheck="false"></label>
@@ -299,6 +308,17 @@
               <span id="claude-status" class="path" role="status"></span>
               <button id="claude-disconnect" type="button" data-t="claudeDisconnect"></button>
             </div>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <h2 data-t="tasteLabel"></h2>
+            <p data-t="tasteHint"></p>
+          </div>
+          <div class="control">
+            <span id="taste-count" class="path" role="status"></span>
+            <button id="taste-forget" type="button" data-t="tasteForget"></button>
           </div>
         </div>
 

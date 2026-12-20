@@ -61,6 +61,7 @@ function publicState() {
     name, language, theme, videoDir,
     version: app.getVersion(),
     firstRun: settings.isFirstRun(),
+    tasteCount: clipper.tasteCount(),
     claude: { mode: settings.get().claudeMode, ...claude.getState(), code: claudeCode.getState() },
   };
 }
@@ -121,6 +122,10 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('profile:save', (_event, { name, language, theme }) => {
       settings.update({ ...(name !== undefined && { name }), language, theme });
       if (theme !== undefined) applyTheme();
+      return publicState();
+    });
+    ipcMain.handle('taste:forget', () => {
+      clipper.forgetTaste();
       return publicState();
     });
     ipcMain.handle('videos:choose', async () => ({ error: await chooseVideoDir(), state: publicState() }));

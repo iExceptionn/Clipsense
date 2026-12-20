@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('clipsense', {
   state: () => ipcRenderer.invoke('app:state'),
   saveProfile: (changes) => ipcRenderer.invoke('profile:save', changes),
+  forgetTaste: () => ipcRenderer.invoke('taste:forget'),
   chooseVideoDir: () => ipcRenderer.invoke('videos:choose'),
   openVideoDir: () => ipcRenderer.invoke('videos:open'),
   connectClaude: (key) => ipcRenderer.invoke('claude:connect', key),

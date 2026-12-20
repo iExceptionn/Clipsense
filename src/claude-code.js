@@ -63,7 +63,18 @@ function signIn() {
 
 // Stelt een vraag via Claude Code. Zonder hulpmiddelen en instellingen van de gebruiker, zodat
 // tekst van een videopagina niets op de pc kan uitvoeren.
-async function ask({ prompt, schema, signal }) {
+async function ask(question) {
+  if (question.quality !== 'best') return askModel('sonnet', question);
+  try {
+    return await askModel('opus', question);
+  } catch (error) {
+    // Niet elk abonnement heeft Opus, en Opus heeft soms een eigen limiet.
+    if (question.signal?.aborted || error.code === 'claudeNotConnected') throw error;
+    return askModel('sonnet', question);
+  }
+}
+
+async function askModel(model, { content, schema, signal, quality }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   const executable = findExecutable();
   if (!executable) throw fail('claudeNotConnected');
@@ -72,14 +83,17 @@ async function ask({ prompt, schema, signal }) {
   let output;
   try {
     output = await run(executable, [
-      '-p', '--output-format', 'json', '--json-schema', JSON.stringify(schema), '--model', 'sonnet',
+      '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), '--model', model,
+      ...(quality === 'quick' ? [] : ['--effort', 'high']),
       '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence',
-    ], { input: prompt, signal, env, cwd: os.tmpdir() });
+    ], { input: `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`, signal, env, cwd: os.tmpdir() });
   } catch (error) {
     if (signal?.aborted || !error.stdout?.length) throw error;
     output = error.stdout;
   }
-  const answer = JSON.parse(output.toString('utf8'));
+  // Elke regel is een bericht; het laatste met type result is het antwoord.
+  const answer = output.toString('utf8').split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
+    .findLast(({ type }) => type === 'result') ?? {};
   if (answer.structured_output) return answer.structured_output;
   const text = String(answer.result ?? '');
   if (/limit/i.test(text)) throw fail('claudeLimit');
