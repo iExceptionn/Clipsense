@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.env
+
+# Overschrijft een eventuele algemene gitignore die HTML negeert.
+!*.html

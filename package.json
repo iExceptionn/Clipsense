@@ -1,0 +1,27 @@
+{
+  "name": "clipsense",
+  "productName": "Clipsense",
+  "version": "0.1.0",
+  "description": "Vindt de beste virale momenten in YouTube-video's en Twitch-streams.",
+  "author": "Clipsense",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --config electron-builder.config.js --win --publish never",
+    "release:patch": "npm version patch && git push --follow-tags",
+    "release:minor": "npm version minor && git push --follow-tags"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  }
+}
