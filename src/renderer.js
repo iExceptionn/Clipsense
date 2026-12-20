@@ -33,6 +33,7 @@ function renderState() {
   $('video-dir').textContent = state.videoDir;
   $('version').textContent = t('version', { version: state.version });
   renderChanges();
+  homeTimeline.setTheme(state.theme);
   renderClaude();
   renderUpdate();
 }
@@ -114,6 +115,7 @@ function renderUpdate() {
 function showPage(page) {
   $('home').hidden = page !== 'home';
   $('profile').hidden = page !== 'profile';
+  if (page === 'home') homeTimeline.run();
   for (const name of ['home', 'profile']) {
     if (name === page) $(`nav-${name}`).setAttribute('aria-current', 'page');
     else $(`nav-${name}`).removeAttribute('aria-current');
@@ -132,27 +134,22 @@ function showPage(page) {
 
 const isHit = (i) => HITS.some(([from, to]) => i >= from && i <= to);
 
-function buildTimeline(container) {
-  return Array.from({ length: BAR_COUNT }, (_item, i) => {
-    const bar = document.createElement('span');
-    const noise = 0.5 + 0.28 * Math.sin(i * 0.9) + 0.22 * Math.sin(i * 2.3 + 1);
-    const height = isHit(i) ? 0.55 + 0.45 * noise : 0.1 + 0.4 * noise;
-    bar.style.height = `${Math.round(100 * height)}%`;
-    container.append(bar);
-    return bar;
-  });
-}
-
-const bars = buildTimeline($('wave'));
-
-buildTimeline($('scan')).forEach((bar, i) => {
-  if (!isHit(i)) return;
-  bar.classList.add('hit');
-  bar.style.animationDelay = `${Math.round((i / BAR_COUNT) * SCAN_MS)}ms`;
+// Hoogte van elk balkje, van 0 tot 1. Laadscherm en startscherm gebruiken dezelfde tijdlijn.
+const BAR_HEIGHTS = Array.from({ length: BAR_COUNT }, (_item, i) => {
+  const noise = 0.5 + 0.28 * Math.sin(i * 0.9) + 0.22 * Math.sin(i * 2.3 + 1);
+  return isHit(i) ? 0.55 + 0.45 * noise : 0.1 + 0.4 * noise;
 });
-$('playhead').style.animationDuration = `${SCAN_MS}ms`;
-// Speel de scan maar één keer af, niet bij elk bezoek aan het startscherm.
-$('playhead').onanimationend = () => $('scan').classList.add('done');
+
+const bars = BAR_HEIGHTS.map((height) => {
+  const bar = document.createElement('span');
+  bar.style.height = `${Math.round(100 * height)}%`;
+  $('wave').append(bar);
+  return bar;
+});
+
+const homeTimeline = createTimeline({
+  canvas: $('scan'), heights: BAR_HEIGHTS, isHit, scanMs: SCAN_MS,
+});
 
 let shown = 0;
 function setProgress(percent) {

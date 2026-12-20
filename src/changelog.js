@@ -9,10 +9,12 @@ const CHANGELOG = [
       en: [
         'The latest update now has its own place on the home page.',
         'Open an earlier version to read what changed.',
+        'The timeline keeps moving and reacts when you hover over it.',
       ],
       nl: [
         'De nieuwste update heeft nu een eigen plek op het startscherm.',
         'Open een eerdere versie om te lezen wat er is veranderd.',
+        'De tijdlijn blijft bewegen en reageert als je eroverheen gaat.',
       ],
     },
   },
