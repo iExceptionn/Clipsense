@@ -3,7 +3,10 @@ const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const CHECK_TIMEOUT_MS = 15000;
-const BAR_COUNT = 44;
+const BAR_COUNT = 96;
+// De stukken op het startscherm die de afspeellijn als beste momenten markeert.
+const HITS = [[17, 29], [58, 76]];
+const SCAN_MS = 2400;
 
 let state;
 let update = { state: 'idle' };
@@ -21,6 +24,10 @@ function renderState() {
   $('avatar').textContent = [...state.name][0]?.toUpperCase() ?? '';
   $('avatar').hidden = !state.name;
   $('language').value = state.language;
+  for (const input of document.querySelectorAll('[name=theme]')) input.checked = input.value === state.theme;
+  const themeAction = t(state.theme === 'dark' ? 'toLight' : 'toDark');
+  $('nav-theme').title = themeAction;
+  $('nav-theme').setAttribute('aria-label', themeAction);
   $('video-dir').textContent = state.videoDir;
   $('version').textContent = t('version', { version: state.version });
   renderUpdate();
@@ -51,13 +58,29 @@ function showPage(page) {
 
 // ---------- Laadscherm ----------
 
-const bars = Array.from({ length: BAR_COUNT }, (_item, i) => {
-  const bar = document.createElement('span');
-  const height = 0.5 + 0.3 * Math.sin(i * 0.55) + 0.2 * Math.sin(i * 1.7 + 1);
-  bar.style.height = `${Math.round(14 + 86 * height)}%`;
-  $('wave').append(bar);
-  return bar;
+const isHit = (i) => HITS.some(([from, to]) => i >= from && i <= to);
+
+function buildTimeline(container) {
+  return Array.from({ length: BAR_COUNT }, (_item, i) => {
+    const bar = document.createElement('span');
+    const noise = 0.5 + 0.28 * Math.sin(i * 0.9) + 0.22 * Math.sin(i * 2.3 + 1);
+    const height = isHit(i) ? 0.55 + 0.45 * noise : 0.1 + 0.4 * noise;
+    bar.style.height = `${Math.round(100 * height)}%`;
+    container.append(bar);
+    return bar;
+  });
+}
+
+const bars = buildTimeline($('wave'));
+
+buildTimeline($('scan')).forEach((bar, i) => {
+  if (!isHit(i)) return;
+  bar.classList.add('hit');
+  bar.style.animationDelay = `${Math.round((i / BAR_COUNT) * SCAN_MS)}ms`;
 });
+$('playhead').style.animationDuration = `${SCAN_MS}ms`;
+// Speel de scan maar één keer af, niet bij elk bezoek aan het startscherm.
+$('playhead').onanimationend = () => $('scan').classList.add('done');
 
 let shown = 0;
 function setProgress(percent) {
@@ -125,7 +148,6 @@ async function greet() {
 // ---------- Acties ----------
 
 $('nav-home').onclick = () => showPage('home');
-$('back').onclick = () => showPage('home');
 $('nav-profile').onclick = () => showPage('profile');
 $('nav-update').onclick = () => api.installUpdate();
 $('check').onclick = () => (update.state === 'ready' ? api.installUpdate() : api.checkForUpdate());
@@ -145,6 +167,13 @@ $('language').onchange = async () => {
   $('dir-error').textContent = '';
   renderState();
 };
+
+async function setTheme(theme) {
+  state = await api.saveProfile({ theme });
+  renderState();
+}
+$('nav-theme').onclick = () => setTheme(state.theme === 'dark' ? 'light' : 'dark');
+for (const input of document.querySelectorAll('[name=theme]')) input.onchange = () => setTheme(input.value);
 
 async function folderAction(action) {
   const result = await action();

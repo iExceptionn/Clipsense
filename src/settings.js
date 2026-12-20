@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const LANGUAGES = ['en', 'nl'];
+const THEMES = ['dark', 'light'];
 const MAX_NAME = 40;
 
 let settings;
@@ -22,6 +23,7 @@ function load() {
   settings = {
     name: cleanName(saved.name),
     language: LANGUAGES.includes(saved.language) ? saved.language : 'en',
+    theme: THEMES.includes(saved.theme) ? saved.theme : 'dark',
     videoDir: typeof saved.videoDir === 'string' && path.isAbsolute(saved.videoDir)
       ? saved.videoDir
       : path.join(app.getPath('videos'), 'Clipsense'),
@@ -56,6 +58,7 @@ function save() {
 function update(changes) {
   if ('name' in changes) settings.name = cleanName(changes.name);
   if (LANGUAGES.includes(changes.language)) settings.language = changes.language;
+  if (THEMES.includes(changes.theme)) settings.theme = changes.theme;
   if ('videoDir' in changes) settings.videoDir = changes.videoDir;
   if ('lastAutoInstall' in changes) settings.lastAutoInstall = changes.lastAutoInstall;
   save();

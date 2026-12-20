@@ -4,16 +4,38 @@ const path = require('node:path');
 const settings = require('./settings');
 const updater = require('./updater');
 
+// Gelijk aan --bg en --text in style.css.
+const WINDOW_COLORS = {
+  dark: { background: '#101216', symbols: '#f3f4f7' },
+  light: { background: '#f6f7f9', symbols: '#14161b' },
+};
+// Gelijk aan de hoogte van de navigatiebalk in style.css.
+const TITLE_BAR_HEIGHT = 60;
+
 let mainWindow = null;
 
+function titleBar() {
+  const { background, symbols } = WINDOW_COLORS[settings.get().theme];
+  return { color: background, symbolColor: symbols, height: TITLE_BAR_HEIGHT };
+}
+
+// De interface volgt themeSource via light-dark() in style.css.
+function applyTheme() {
+  nativeTheme.themeSource = settings.get().theme;
+  if (!mainWindow) return;
+  mainWindow.setBackgroundColor(WINDOW_COLORS[settings.get().theme].background);
+  mainWindow.setTitleBarOverlay(titleBar());
+}
+
 function createWindow() {
-  nativeTheme.themeSource = 'dark';
   mainWindow = new BrowserWindow({
     width: 1080,
     height: 720,
     minWidth: 640,
     minHeight: 480,
-    backgroundColor: '#15171c',
+    backgroundColor: WINDOW_COLORS[settings.get().theme].background,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: titleBar(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -29,8 +51,8 @@ function createWindow() {
 }
 
 function publicState() {
-  const { name, language, videoDir } = settings.get();
-  return { name, language, videoDir, version: app.getVersion(), firstRun: settings.isFirstRun() };
+  const { name, language, theme, videoDir } = settings.get();
+  return { name, language, theme, videoDir, version: app.getVersion(), firstRun: settings.isFirstRun() };
 }
 
 // Een update wist de installatiemap, dus daar mogen geen video's in staan.
@@ -80,10 +102,12 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     settings.load();
+    applyTheme();
 
     ipcMain.handle('app:state', publicState);
-    ipcMain.handle('profile:save', (_event, { name, language }) => {
-      settings.update({ ...(name !== undefined && { name }), ...(language !== undefined && { language }) });
+    ipcMain.handle('profile:save', (_event, { name, language, theme }) => {
+      settings.update({ ...(name !== undefined && { name }), language, theme });
+      if (theme !== undefined) applyTheme();
       return publicState();
     });
     ipcMain.handle('videos:choose', async () => ({ error: await chooseVideoDir(), state: publicState() }));

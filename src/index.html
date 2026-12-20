@@ -8,22 +8,35 @@
 </head>
 <body>
   <section id="splash">
-    <div id="loading">
-      <div id="wave" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="loading-text"></div>
-      <div class="loading-row">
-        <span id="loading-text" role="status"></span>
-        <span id="percent">0%</span>
+    <div class="stage">
+      <div id="loading">
+        <p id="loading-text" role="status"></p>
+        <div id="percent" class="display" aria-hidden="true">0%</div>
       </div>
-      <button id="skip" type="button" class="quiet" data-t="skip" hidden></button>
+      <h1 id="greeting" class="display" hidden></h1>
     </div>
-    <h1 id="greeting" hidden></h1>
+    <div id="wave" class="timeline" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="loading-text"></div>
+    <div class="splash-foot">
+      <button id="skip" type="button" data-t="skip" hidden></button>
+    </div>
   </section>
 
   <div id="app" hidden>
     <nav>
-      <button id="nav-home" type="button" class="brand">Clipsense</button>
+      <button id="nav-home" type="button" class="brand">
+        <svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
+          <path d="M2 8.5v5M6.5 6.5v9" class="mark-quiet"/><path d="M11 2v18M15.5 5v12" class="mark-hit"/><path d="M20 8v6" class="mark-quiet"/>
+        </svg>
+        Clipsense
+      </button>
       <div class="nav-right">
         <button id="nav-update" type="button" class="primary" data-t="updateNow" hidden></button>
+        <button id="nav-theme" type="button" class="icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></g>
+            <path class="moon" d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2Z"/>
+          </svg>
+        </button>
         <button id="nav-profile" type="button" class="user">
           <span id="avatar" aria-hidden="true"></span>
           <span id="nav-name"></span>
@@ -32,16 +45,16 @@
     </nav>
 
     <main id="home">
-      <div class="empty">
-        <h1 data-t="homeTitle"></h1>
+      <div class="stage">
+        <h1 class="display" data-t="homeTitle"></h1>
         <p data-t="homeText"></p>
       </div>
+      <div id="scan" class="timeline" aria-hidden="true"><i id="playhead"></i></div>
     </main>
 
     <main id="profile" hidden>
       <div class="page">
-        <button id="back" type="button" class="quiet" data-t="back"></button>
-        <h1 data-t="profile"></h1>
+        <h1 class="display" data-t="profile"></h1>
 
         <form id="name-form" class="setting">
           <div>
@@ -62,6 +75,16 @@
               <option value="en">English</option>
               <option value="nl">Nederlands</option>
             </select>
+          </div>
+        </div>
+
+        <div class="setting" role="radiogroup" aria-labelledby="theme-label">
+          <h2 id="theme-label" data-t="themeLabel"></h2>
+          <div class="control">
+            <div class="segments">
+              <label><input type="radio" name="theme" value="dark"><span data-t="dark"></span></label>
+              <label><input type="radio" name="theme" value="light"><span data-t="light"></span></label>
+            </div>
           </div>
         </div>
 
