@@ -110,9 +110,10 @@ nav button { -webkit-app-region: no-drag; }
 }
 
 main { flex: 1; min-height: 0; overflow: auto; }
-#home { display: flex; flex-direction: column; padding-bottom: max(var(--foot), 56px); }
-#home h1 { max-width: 13ch; font-size: var(--headline); }
-#home p { margin-top: clamp(8px, 2.5vh, 20px); max-width: 46ch; font-size: clamp(15px, 2.5vh, 18px); color: var(--muted); }
+#home { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 34vw, 460px); overflow: hidden; }
+#hero { min-height: 0; display: flex; flex-direction: column; padding-bottom: max(var(--foot), 56px); container-type: inline-size; }
+#hero h1 { max-width: 13ch; font-size: min(var(--headline), 10.5cqw); }
+#hero p { margin-top: clamp(8px, 2.5vh, 20px); max-width: 46ch; font-size: clamp(15px, 2.5vh, 18px); color: var(--muted); }
 #scan .hit { background: var(--hit); animation: hit .5s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes hit { from { background: var(--bar); transform: scaleY(.45); } }
 #playhead {
@@ -125,6 +126,35 @@ main { flex: 1; min-height: 0; overflow: auto; }
   to { left: calc(100% - var(--edge)); opacity: 0; }
 }
 #scan.done * { animation: none; }
+
+/* Updates: de nieuwste groot, eerdere versies als blokjes die je openklapt. De kolom scrolt los van de rest. */
+#changes { min-height: 0; overflow: auto; padding: 24px; border-left: 1px solid var(--line); }
+#changes h2 { font-size: 15px; font-weight: 700; }
+#changes h3 { margin: 0; }
+#changes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+#latest { margin: 12px 0 28px; padding: 22px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
+#latest .meta { font-size: 14px; font-weight: 600; }
+#latest h3 { margin: 6px 0 16px; font-size: 32px; font-weight: 800; font-stretch: 125%; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
+#latest ul { font-weight: 500; }
+#earlier { display: grid; gap: 10px; margin-top: 12px; }
+#earlier details { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+#earlier summary {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px;
+  padding: 12px 16px; border-radius: 12px; cursor: pointer; list-style: none;
+}
+#earlier summary:hover { background: var(--hover); }
+#earlier h3 { font-size: 15px; font-weight: 700; }
+#earlier .meta { grid-row: 2; font-size: 13px; color: var(--muted); }
+#earlier .more { grid-column: 2; grid-row: 1 / 3; font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--hit); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+#earlier ul { padding: 4px 16px 16px 34px; font-size: 14px; }
+#earlier li::marker { color: var(--hit); }
+
+/* Smal venster: de wijzigingen komen onder het startscherm, en de pagina scrolt als geheel. */
+@media (max-width: 900px) {
+  #home { display: block; overflow: auto; }
+  #hero { min-height: calc(100% - 64px); padding-bottom: 24px; }
+  #changes { overflow: visible; padding: 20px var(--edge) 40px; border-left: 0; border-top: 1px solid var(--line); }
+}
 
 .page { max-width: 900px; padding: 32px var(--edge) 56px; }
 .page h1 { margin-bottom: 32px; font-size: clamp(36px, 5vw, 56px); }

@@ -32,8 +32,47 @@ function renderState() {
   $('nav-theme').setAttribute('aria-label', themeAction);
   $('video-dir').textContent = state.videoDir;
   $('version').textContent = t('version', { version: state.version });
+  renderChanges();
   renderClaude();
   renderUpdate();
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+// Alleen opnieuw opbouwen als de taal wijzigt, zodat opengeklapte blokjes open blijven.
+function renderChanges() {
+  if ($('changes').lang === state.language) return;
+  $('changes').lang = state.language;
+  const dateFormat = new Intl.DateTimeFormat(state.language, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+  const parts = ({ version, date, title, changes }) => {
+    const list = element('ul');
+    list.append(...changes[state.language].map((change) => element('li', '', change)));
+    return {
+      meta: element('p', 'meta', `${t('changesVersion', { version })}, ${dateFormat.format(new Date(date))}`),
+      title: element('h3', '', title[state.language]),
+      list,
+    };
+  };
+
+  const [latest, ...earlier] = CHANGELOG;
+  const top = parts(latest);
+  $('latest').replaceChildren(top.meta, top.title, top.list);
+  $('earlier').replaceChildren(...earlier.map((entry) => {
+    const { meta, title, list } = parts(entry);
+    const box = element('details');
+    const summary = element('summary');
+    const more = element('span', 'more', t('readMore'));
+    box.ontoggle = () => { more.textContent = t(box.open ? 'readLess' : 'readMore'); };
+    summary.append(title, meta, more);
+    box.append(summary, list);
+    return box;
+  }));
 }
 
 function renderClaude() {

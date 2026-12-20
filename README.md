@@ -15,7 +15,7 @@ npm start
 
 ## Nieuwe versie uitbrengen
 
-Commit eerst je wijzigingen en voer dan uit:
+Zet de wijzigingen van de nieuwe versie bovenaan in `src/changelog.js`, commit alles en voer dan uit:
 
 ```
 npm run release:patch

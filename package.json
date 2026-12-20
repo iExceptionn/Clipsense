@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --config electron-builder.config.js --win --publish never",
+    "preversion": "node scripts/check-changelog.js",
     "release:patch": "npm version patch && git push --follow-tags",
     "release:minor": "npm version minor && git push --follow-tags"
   },

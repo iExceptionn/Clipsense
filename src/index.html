@@ -48,11 +48,19 @@
     </nav>
 
     <main id="home">
+      <section id="hero">
       <div class="stage">
         <h1 class="display" data-t="homeTitle"></h1>
         <p data-t="homeText"></p>
       </div>
       <div id="scan" class="timeline" aria-hidden="true"><i id="playhead"></i></div>
+      </section>
+      <aside id="changes" aria-labelledby="changes-title" tabindex="0">
+        <h2 id="changes-title" data-t="changesTitle"></h2>
+        <article id="latest"></article>
+        <h2 data-t="changesEarlier"></h2>
+        <div id="earlier"></div>
+      </aside>
     </main>
 
     <main id="profile" hidden>
@@ -149,6 +157,7 @@
   </div>
 
   <script src="strings.js"></script>
+  <script src="changelog.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
