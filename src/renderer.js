@@ -11,6 +11,7 @@ const SCAN_MS = 2400;
 let state;
 let update = { state: 'idle' };
 let connecting = false;
+let checkingCode = false;
 
 function t(key, values = {}) {
   return window.STRINGS[state.language][key].replace(/\{(\w+)\}/g, (_match, name) => values[name]);
@@ -36,14 +37,29 @@ function renderState() {
 }
 
 function renderClaude() {
-  const { connected } = state.claude;
-  $('claude-form').hidden = connected;
-  $('claude-connected').hidden = !connected;
+  const { mode, connected } = state.claude;
+  for (const input of document.querySelectorAll('[name=claude-mode]')) input.checked = input.value === mode;
+  $('claude-code').hidden = mode !== 'subscription';
+  $('claude-form').hidden = mode !== 'apiKey' || connected;
+  $('claude-connected').hidden = mode !== 'apiKey' || !connected;
+  renderClaudeCode();
   $('claude-status').textContent = connected ? t('claudeConnected', state.claude) : '';
   $('claude-key').setAttribute('aria-label', t('claudeKeyLabel'));
   $('claude-key').disabled = connecting;
   $('claude-connect').disabled = connecting;
   $('claude-connect').textContent = t(connecting ? 'claudeConnecting' : 'claudeConnect');
+}
+
+function renderClaudeCode() {
+  const { status, plan } = state.claude.code;
+  const keys = { unknown: 'codeUnknown', missing: 'codeMissing', signedOut: 'codeSignedOut', ready: 'codeReady', error: 'codeError' };
+  $('code-status').textContent = status === 'ready' && plan
+    ? t('codeReadyPlan', { plan: plan[0].toUpperCase() + plan.slice(1) })
+    : t(keys[status]);
+  $('code-install').hidden = status !== 'missing';
+  $('code-sign-in').hidden = status !== 'signedOut';
+  $('code-check').hidden = status === 'unknown';
+  $('code-check').disabled = checkingCode;
 }
 
 function renderUpdate() {
@@ -69,6 +85,7 @@ function showPage(page) {
     $('dir-error').textContent = '';
     $('claude-key').value = '';
     $('claude-error').textContent = '';
+    refreshClaudeCode();
   }
 }
 
@@ -214,6 +231,31 @@ $('claude-form').onsubmit = async (event) => {
   $('claude-error').textContent = result.error ? t(result.error) : '';
   renderState();
 };
+async function refreshClaudeCode() {
+  if (checkingCode || state.claude.mode !== 'subscription') return;
+  checkingCode = true;
+  renderClaudeCode();
+  const result = await api.refreshClaudeCode();
+  checkingCode = false;
+  state = result;
+  renderClaude();
+}
+$('code-check').onclick = refreshClaudeCode;
+$('code-install').onclick = () => api.openClaudeCodeSetup();
+$('code-sign-in').onclick = () => api.signInClaudeCode();
+// Na installeren of inloggen in een ander venster klopt de status meteen weer.
+window.addEventListener('focus', () => {
+  if (state && !$('profile').hidden && state.claude.code.status !== 'ready') refreshClaudeCode();
+});
+
+for (const input of document.querySelectorAll('[name=claude-mode]')) {
+  input.onchange = async () => {
+    state = await api.setClaudeMode(input.value);
+    $('claude-error').textContent = '';
+    renderClaude();
+    refreshClaudeCode();
+  };
+}
 $('claude-get-key').onclick = () => api.openClaudeKeys();
 $('claude-disconnect').onclick = async () => {
   state = await api.disconnectClaude();

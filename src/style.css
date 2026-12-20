@@ -135,6 +135,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .setting label, .setting h2 { font: inherit; font-weight: 700; }
 .setting p { color: var(--muted); font-size: 14px; }
 .control { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 10px; }
+.panel { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .control input:is([type=text], [type=password]) { flex: 1; min-width: 160px; user-select: text; }
 .path { flex: 1 1 100%; overflow-wrap: anywhere; user-select: text; }
 .segments { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--hover); }

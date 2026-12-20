@@ -106,18 +106,31 @@
 
         <div class="setting">
           <div>
-            <h2>Claude</h2>
+            <h2 id="claude-label">Claude</h2>
             <p data-t="claudeHint"></p>
           </div>
-          <form id="claude-form" class="control">
-            <input id="claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-            <button id="claude-connect" type="submit" class="primary"></button>
-            <button id="claude-get-key" type="button" data-t="claudeGetKey"></button>
-            <span id="claude-error" class="note error" role="alert"></span>
-          </form>
-          <div id="claude-connected" class="control">
-            <span id="claude-status" class="path" role="status"></span>
-            <button id="claude-disconnect" type="button" data-t="claudeDisconnect"></button>
+          <div class="control">
+            <div class="segments" role="radiogroup" aria-labelledby="claude-label">
+              <label><input type="radio" name="claude-mode" value="subscription"><span data-t="claudeSubscription"></span></label>
+              <label><input type="radio" name="claude-mode" value="apiKey"><span data-t="claudeApiKey"></span></label>
+            </div>
+            <div id="claude-code" class="panel">
+              <span id="code-status" class="path" role="status"></span>
+              <button id="code-install" type="button" class="primary" data-t="codeInstall"></button>
+              <button id="code-sign-in" type="button" class="primary" data-t="codeSignIn"></button>
+              <button id="code-check" type="button" data-t="codeCheck"></button>
+            </div>
+            <form id="claude-form" class="panel">
+              <span class="path note" data-t="claudeKeyHint"></span>
+              <input id="claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+              <button id="claude-connect" type="submit" class="primary"></button>
+              <button id="claude-get-key" type="button" data-t="claudeGetKey"></button>
+              <span id="claude-error" class="note error" role="alert"></span>
+            </form>
+            <div id="claude-connected" class="panel">
+              <span id="claude-status" class="path" role="status"></span>
+              <button id="claude-disconnect" type="button" data-t="claudeDisconnect"></button>
+            </div>
           </div>
         </div>
 

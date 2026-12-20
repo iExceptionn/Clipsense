@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('ele
 const fs = require('node:fs');
 const path = require('node:path');
 const claude = require('./claude');
+const claudeCode = require('./claude-code');
 const settings = require('./settings');
 const updater = require('./updater');
 
@@ -13,6 +14,7 @@ const WINDOW_COLORS = {
 // Gelijk aan de hoogte van de navigatiebalk in style.css.
 const TITLE_BAR_HEIGHT = 60;
 const CLAUDE_KEYS_URL = 'https://platform.claude.com/settings/keys';
+const CLAUDE_CODE_SETUP_URL = 'https://code.claude.com/docs/en/setup';
 
 let mainWindow = null;
 
@@ -58,7 +60,7 @@ function publicState() {
     name, language, theme, videoDir,
     version: app.getVersion(),
     firstRun: settings.isFirstRun(),
-    claude: claude.getState(),
+    claude: { mode: settings.get().claudeMode, ...claude.getState(), code: claudeCode.getState() },
   };
 }
 
@@ -125,6 +127,16 @@ if (!app.requestSingleInstanceLock()) {
       claude.disconnect();
       return publicState();
     });
+    ipcMain.handle('claude:mode', (_event, claudeMode) => {
+      settings.update({ claudeMode });
+      return publicState();
+    });
+    ipcMain.handle('claude-code:refresh', async () => {
+      await claudeCode.refresh();
+      return publicState();
+    });
+    ipcMain.handle('claude-code:sign-in', () => claudeCode.signIn());
+    ipcMain.handle('claude-code:open-setup', () => shell.openExternal(CLAUDE_CODE_SETUP_URL));
     ipcMain.handle('claude:open-keys', () => shell.openExternal(CLAUDE_KEYS_URL));
     ipcMain.handle('update:status', () => updater.getStatus());
     ipcMain.handle('update:check', () => updater.check());
