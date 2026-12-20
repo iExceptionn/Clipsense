@@ -2,6 +2,7 @@
 // want bijna honderd elementen per beeld verplaatsen kost een hele processorkern.
 function createTimeline({ canvas, heights, isHit, scanMs }) {
   const IDLE_FRAME_MS = 1000 / 30;
+  const BUSY_FRAME_MS = 1000 / 60;
   const context = canvas.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const pointer = { target: 0.5, position: 0.5, inside: false, strength: 0 };
@@ -46,25 +47,33 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
     const center = pointer.position * last;
 
     context.clearRect(0, 0, width, height);
+    // Balken met dezelfde kleur gaan in één keer naar het scherm, dat scheelt veel rekenwerk.
+    const plain = new Path2D();
+    const full = new Path2D();
+    const mixed = [];
     heights.forEach((base, i) => {
-      const idle = still ? 0 : 0.16 * Math.sin(time * 1.7 + i * 0.38) + 0.1 * Math.sin(time * 2.9 - i * 0.83);
+      const idle = still ? 0 : 0.2 * Math.sin(time * 1.8 - i * 0.26);
       const near = Math.exp(-(((i - center) / 4.5) ** 2)) * pointer.strength;
       const found = isHit(i) ? Math.min(1, Math.max(0, (lit * (heights.length + 5) - i) / 5)) : 0;
       // Beste momenten groeien pas naar volle hoogte als de scan ze gevonden heeft.
       const reveal = isHit(i) ? 0.45 + 0.55 * found : 1;
       const size = Math.min(1, base * reveal * (1 + idle * idleLevel + near * 0.9)) * height;
-      context.beginPath();
-      context.roundRect(edge + (inner - barWidth) * (i / last), (height - size) / 2, barWidth, size, barWidth / 2);
-      context.fillStyle = colors.bar;
-      context.fill();
       const highlight = Math.max(found, Math.min(1, near * 1.6));
-      if (highlight > 0.01) {
-        context.globalAlpha = highlight;
-        context.fillStyle = colors.hit;
-        context.fill();
-        context.globalAlpha = 1;
-      }
+      const box = [edge + (inner - barWidth) * (i / last), (height - size) / 2, barWidth, size, barWidth / 2];
+      (highlight === 1 ? full : plain).roundRect(...box);
+      if (highlight > 0.01 && highlight < 1) mixed.push({ box, highlight });
     });
+    context.fillStyle = colors.bar;
+    context.fill(plain);
+    context.fillStyle = colors.hit;
+    context.fill(full);
+    for (const { box, highlight } of mixed) {
+      context.globalAlpha = highlight;
+      context.beginPath();
+      context.roundRect(...box);
+      context.fill();
+    }
+    context.globalAlpha = 1;
 
     const scanning = !still && scanned > 0 && scanned < 1;
     const opacity = scanning ? Math.min(1, (1 - scanned) * 12) : pointer.strength;
@@ -86,10 +95,12 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
         draw(now / 1000);
         return;
       }
-      requestAnimationFrame(frame);
       const busy = scanned < 1 || pointer.inside || pointer.strength > 0.01;
+      // Slaap in rust tot vlak voor het volgende beeld, in plaats van bij elke schermverversing wakker te worden.
+      if (busy) requestAnimationFrame(frame);
+      else setTimeout(() => requestAnimationFrame(frame), IDLE_FRAME_MS - 5);
       // Een kleine marge voorkomt dat een beeld net te vroeg komt en wordt overgeslagen.
-      if (now - last < (busy ? IDLE_FRAME_MS / 2 : IDLE_FRAME_MS) - 2) return;
+      if (now - last < BUSY_FRAME_MS - 2) return;
       const step = Math.min(0.1, (now - last) / 1000);
       last = now;
 

@@ -2,6 +2,15 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.4.1',
+    date: '2026-12-20',
+    title: { en: 'A calmer timeline', nl: 'Een rustigere tijdlijn' },
+    changes: {
+      en: ['The timeline now moves in one calm, smooth wave.'],
+      nl: ['De tijdlijn beweegt nu in één rustige, vloeiende golf.'],
+    },
+  },
+  {
     version: '0.4.0',
     date: '2026-12-20',
     title: { en: 'See what is new', nl: 'Zie wat er nieuw is' },
