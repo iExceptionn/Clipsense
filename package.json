@@ -1,7 +1,7 @@
 {
   "name": "clipsense",
   "productName": "Clipsense",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Vindt de beste virale momenten in YouTube-video's en Twitch-streams.",
   "author": "Clipsense",
   "private": true,
