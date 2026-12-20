@@ -21,7 +21,7 @@ Projecten staan in `%APPDATA%\Clipsense\projects`. Gedownloade video's en geëxp
 
 ## Nieuwe versie uitbrengen
 
-Zet de wijzigingen van de nieuwe versie bovenaan in `src/changelog.js`, commit alles en voer dan uit:
+Zet de wijzigingen van de nieuwe versie bovenaan in `src/changelog.js` (bij een kleine versie zoals 0.6.1 mag dat ook weg), commit alles en voer dan uit:
 
 ```
 npm run release:patch
