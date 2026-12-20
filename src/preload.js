@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('clipsense', {
   setClaudeMode: (mode) => ipcRenderer.invoke('claude:mode', mode),
   refreshClaudeCode: () => ipcRenderer.invoke('claude-code:refresh'),
   signInClaudeCode: () => ipcRenderer.invoke('claude-code:sign-in'),
+  claudeUsage: () => ipcRenderer.invoke('claude-code:usage'),
   openClaudeCodeSetup: () => ipcRenderer.invoke('claude-code:open-setup'),
   clipper: {
     list: () => ipcRenderer.invoke('clipper:list'),

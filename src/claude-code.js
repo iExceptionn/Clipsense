@@ -4,12 +4,20 @@ const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { parseUsage } = require('./claude-usage');
 const { run } = require('./clipper/process');
 
 const STATUS_TIMEOUT_MS = 20_000;
 
+// Zonder hulpmiddelen, instellingen en bewaarde gesprekken van de gebruiker.
+const ISOLATED = ['--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence'];
+
 // status: unknown | missing | signedOut | ready | error
 let state = { status: 'unknown', plan: null };
+let usageSupported = true;
+
+// Een API-sleutel op de pc zou anders voorgaan op het abonnement.
+const subscriptionEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ANTHROPIC_|CLAUDECODE$)/i.test(name)));
 
 function findExecutable() {
   const candidates = [
@@ -78,15 +86,13 @@ async function askModel(model, { content, schema, signal, quality }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   const executable = findExecutable();
   if (!executable) throw fail('claudeNotConnected');
-  // Een API-sleutel op de pc zou anders voorgaan op het abonnement.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ANTHROPIC_|CLAUDECODE$)/i.test(name)));
   let output;
   try {
     output = await run(executable, [
       '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), '--model', model,
       ...(quality === 'quick' ? [] : ['--effort', 'high']),
-      '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence',
-    ], { input: `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`, signal, env, cwd: os.tmpdir() });
+      ...ISOLATED,
+    ], { input: `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`, signal, env: subscriptionEnv(), cwd: os.tmpdir() });
   } catch (error) {
     if (signal?.aborted || !error.stdout?.length) throw error;
     output = error.stdout;
@@ -101,4 +107,27 @@ async function askModel(model, { content, schema, signal, quality }) {
   throw new Error(`Claude Code gaf geen bruikbaar antwoord: ${text.slice(0, 200)}`);
 }
 
-module.exports = { ask, refresh, signIn, getState: () => state };
+// Het verbruik van het abonnement, zoals Claude Code het zelf toont met /usage. Dat kost geen tokens.
+// Geeft null terug als het niet bekend is.
+async function getUsage() {
+  const executable = usageSupported && findExecutable();
+  if (!executable) return null;
+  try {
+    const output = await run(executable, ['-p', '/usage', '--output-format', 'json', '--model', 'haiku', ...ISOLATED], {
+      signal: AbortSignal.timeout(STATUS_TIMEOUT_MS), env: subscriptionEnv(), cwd: os.tmpdir(), input: '',
+    });
+    const answer = JSON.parse(output.toString('utf8'));
+    // Kent deze versie het commando niet, dan is het als vraag aan Claude gesteld. Doe dat niet nog eens.
+    if (answer.num_turns > 0) {
+      usageSupported = false;
+      return null;
+    }
+    const limits = parseUsage(String(answer.result ?? ''));
+    return limits.length ? { limits, at: Date.now() } : null;
+  } catch (error) {
+    console.error('Verbruik van Claude opvragen mislukt:', error.message);
+    return null;
+  }
+}
+
+module.exports = { ask, getUsage, refresh, signIn, getState: () => state };

@@ -44,6 +44,7 @@ function renderState() {
   renderClaude();
   renderUpdate();
   clipperPage.render();
+  usageWidget.render();
 }
 
 function element(tag, className, text) {
@@ -317,6 +318,8 @@ for (const input of document.querySelectorAll('[name=claude-mode]')) {
     state = await api.setClaudeMode(input.value);
     $('claude-error').textContent = '';
     renderClaude();
+    usageWidget.render();
+    usageWidget.refresh();
     refreshClaudeCode();
   };
 }
@@ -334,6 +337,7 @@ async function start() {
   api.onUpdateStatus((status) => { update = status; renderUpdate(); });
   update = await api.updateStatus();
   renderState();
+  usageWidget.start();
   if (await loadingScreen()) return;
   await greet();
   $('splash').hidden = true;

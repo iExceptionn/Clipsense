@@ -143,6 +143,7 @@ if (!app.requestSingleInstanceLock()) {
       await claudeCode.refresh();
       return publicState();
     });
+    ipcMain.handle('claude-code:usage', () => claudeCode.getUsage());
     ipcMain.handle('claude-code:sign-in', () => claudeCode.signIn());
     ipcMain.handle('claude-code:open-setup', () => shell.openExternal(CLAUDE_CODE_SETUP_URL));
     ipcMain.handle('claude:open-keys', () => shell.openExternal(CLAUDE_KEYS_URL));
