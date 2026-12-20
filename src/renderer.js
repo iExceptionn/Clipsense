@@ -45,6 +45,7 @@ function renderState() {
   renderUpdate();
   clipperPage.render();
   usageWidget.render();
+  chatgptPage.render();
 }
 
 function element(tag, className, text) {
@@ -144,6 +145,7 @@ function showPage(page) {
     $('dir-error').textContent = '';
     $('claude-key').value = '';
     $('claude-error').textContent = '';
+    $('chatgpt-error').textContent = '';
     refreshClaudeCode();
     refreshTaste();
   }
@@ -260,6 +262,7 @@ $('language').onchange = async () => {
   $('name-saved').textContent = '';
   $('dir-error').textContent = '';
   $('claude-error').textContent = '';
+  $('chatgpt-error').textContent = '';
   renderState();
 };
 

@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld('clipsense', {
   signInClaudeCode: () => ipcRenderer.invoke('claude-code:sign-in'),
   claudeUsage: () => ipcRenderer.invoke('claude-code:usage'),
   openClaudeCodeSetup: () => ipcRenderer.invoke('claude-code:open-setup'),
+  signInChatgpt: (other) => ipcRenderer.invoke('chatgpt:sign-in', other),
+  cancelChatgpt: () => ipcRenderer.invoke('chatgpt:cancel'),
+  signOutChatgpt: () => ipcRenderer.invoke('chatgpt:sign-out'),
+  openChatgptUsage: () => ipcRenderer.invoke('chatgpt:open-usage'),
+  onChatgptState: (callback) => ipcRenderer.on('chatgpt:state', (_event, chatgpt) => callback(chatgpt)),
   clipper: {
     list: () => ipcRenderer.invoke('clipper:list'),
     open: (id) => ipcRenderer.invoke('clipper:open', id),

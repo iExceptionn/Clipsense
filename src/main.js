@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const chatgpt = require('./chatgpt');
 const claude = require('./claude');
 const claudeCode = require('./claude-code');
 const clipper = require('./clipper');
@@ -15,6 +16,7 @@ const WINDOW_COLORS = {
 // Gelijk aan de hoogte van de navigatiebalk in style.css.
 const TITLE_BAR_HEIGHT = 60;
 const CLAUDE_KEYS_URL = 'https://platform.claude.com/settings/keys';
+const CHATGPT_USAGE_URL = 'https://chatgpt.com/settings/usage';
 const CLAUDE_CODE_SETUP_URL = 'https://code.claude.com/docs/en/setup';
 
 let mainWindow = null;
@@ -63,7 +65,26 @@ function publicState() {
     firstRun: settings.isFirstRun(),
     tasteCount: clipper.tasteCount(),
     claude: { mode: settings.get().claudeMode, ...claude.getState(), code: claudeCode.getState() },
+    chatgpt: chatgpt.getState(),
   };
+}
+
+// De pagina die de browser toont na het inloggen bij ChatGPT.
+function signInPage() {
+  const text = settings.get().language === 'nl'
+    ? 'Klaar. Je kunt dit tabblad sluiten en teruggaan naar Clipsense.'
+    : 'All done. You can close this tab and go back to Clipsense.';
+  return `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Clipsense</title>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0e1017;color:#f3f4fa;font:600 20px 'Segoe UI',sans-serif"><p>${text}</p>`;
+}
+
+async function signInChatgpt(other) {
+  const result = await chatgpt.signIn({ other: other === true, page: signInPage() });
+  if (mainWindow && !result.cancelled) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+  return { ...result, state: publicState() };
 }
 
 // Een update wist de installatiemap, dus daar mogen geen video's in staan.
@@ -117,6 +138,7 @@ if (!app.requestSingleInstanceLock()) {
     settings.load();
     applyTheme();
     claude.load();
+    chatgpt.start(() => mainWindow?.webContents.send('chatgpt:state', chatgpt.getState()));
 
     ipcMain.handle('app:state', publicState);
     ipcMain.handle('profile:save', (_event, { name, language, theme }) => {
@@ -147,6 +169,10 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('claude-code:sign-in', () => claudeCode.signIn());
     ipcMain.handle('claude-code:open-setup', () => shell.openExternal(CLAUDE_CODE_SETUP_URL));
     ipcMain.handle('claude:open-keys', () => shell.openExternal(CLAUDE_KEYS_URL));
+    ipcMain.handle('chatgpt:sign-in', (_event, other) => signInChatgpt(other));
+    ipcMain.handle('chatgpt:cancel', () => chatgpt.cancelSignIn());
+    ipcMain.handle('chatgpt:sign-out', async () => ({ error: await chatgpt.signOut(), state: publicState() }));
+    ipcMain.handle('chatgpt:open-usage', () => shell.openExternal(CHATGPT_USAGE_URL));
     ipcMain.handle('update:status', () => updater.getStatus());
     ipcMain.handle('update:check', () => updater.check());
     ipcMain.handle('update:install', () => updater.install());
