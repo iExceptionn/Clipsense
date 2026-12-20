@@ -4,14 +4,14 @@ const chatgptPage = (() => {
   const item = floating.add({ widget });
 
   function render() {
-    const { status, email, waiting } = state.chatgpt;
+    const { status, email, known, waiting } = state.chatgpt;
     const signedOut = status === 'signedOut';
     const text = waiting ? 'chatgptWaiting' : { signedOut: 'chatgptSignedOut', noPlan: 'chatgptNoPlan', ready: 'chatgptReady' }[status];
     renderPill('chatgpt-pill', waiting ? 'busy' : status === 'ready' ? 'on' : 'off');
     $('chatgpt-status').textContent = t(text, { email });
     $('chatgpt-sign-in').hidden = waiting || status === 'ready';
     // Uitgelogd, maar het vorige account is nog bekend.
-    $('chatgpt-other').hidden = waiting || !signedOut || !email;
+    $('chatgpt-other').hidden = waiting || !signedOut || !known;
     $('chatgpt-cancel').hidden = !waiting;
     $('chatgpt-manage').hidden = waiting || status !== 'ready';
     $('chatgpt-sign-out').hidden = waiting || signedOut;
@@ -26,7 +26,8 @@ const chatgptPage = (() => {
     const result = await api.signInChatgpt(other);
     state = result.state;
     renderState();
-    $('chatgpt-error').textContent = result.error ? t(result.error) : '';
+    const detail = result.error === 'chatgptFailed' && result.detail ? ` (${result.detail})` : '';
+    $('chatgpt-error').textContent = result.error ? t(result.error) + detail : '';
     if (result.firstTime) $('chatgpt-welcome').showModal();
   }
 

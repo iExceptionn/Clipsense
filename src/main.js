@@ -70,16 +70,17 @@ function publicState() {
 }
 
 // De pagina die de browser toont na het inloggen bij ChatGPT.
-function signInPage() {
-  const text = settings.get().language === 'nl'
-    ? 'Klaar. Je kunt dit tabblad sluiten en teruggaan naar Clipsense.'
-    : 'All done. You can close this tab and go back to Clipsense.';
+function signInPage(success) {
+  const texts = settings.get().language === 'nl'
+    ? ['Klaar. Je kunt dit tabblad sluiten en teruggaan naar Clipsense.', 'Koppelen is niet gelukt. Ga terug naar Clipsense om te zien waarom.']
+    : ['All done. You can close this tab and go back to Clipsense.', "Connecting didn't work. Go back to Clipsense to see why."];
+  const text = texts[success ? 0 : 1];
   return `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Clipsense</title>
 <body style="margin:0;height:100vh;display:grid;place-items:center;background:#0e1017;color:#f3f4fa;font:600 20px 'Segoe UI',sans-serif"><p>${text}</p>`;
 }
 
 async function signInChatgpt(other) {
-  const result = await chatgpt.signIn({ other: other === true, page: signInPage() });
+  const result = await chatgpt.signIn({ other: other === true, getPage: signInPage });
   if (mainWindow && !result.cancelled) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();

@@ -57,7 +57,8 @@ function getState() {
   const signedIn = Boolean(account?.refreshToken);
   return {
     status: !signedIn ? 'signedOut' : account.scopes.includes(PLAN_SCOPE) ? 'ready' : 'noPlan',
-    email: account?.email ?? null,
+    email: account?.email || null,
+    known: Boolean(account),
     waiting: attempt !== null,
   };
 }
@@ -91,17 +92,20 @@ async function verifyIdToken(token, { clientId, nonce }) {
     throw new Error('Handtekening van het ID-token klopt niet');
   }
   const claims = decode(payload);
-  const valid = claims.iss === ISSUER
-    && [claims.aud].flat().includes(clientId)
-    && claims.exp > Date.now() / 1000 - CLOCK_SKEW_SECONDS
-    && claims.nonce === nonce
-    && typeof claims.sub === 'string';
-  if (!valid) throw new Error('Inhoud van het ID-token klopt niet');
+  const checks = {
+    iss: claims.iss === ISSUER,
+    aud: [claims.aud].flat().includes(clientId),
+    exp: claims.exp > Date.now() / 1000 - CLOCK_SKEW_SECONDS,
+    nonce: claims.nonce === nonce,
+    sub: typeof claims.sub === 'string',
+  };
+  const wrong = Object.keys(checks).filter((name) => !checks[name]);
+  if (wrong.length) throw new Error(`Inhoud van het ID-token klopt niet (${wrong.join(', ')})`);
   return claims;
 }
 
 function sessionFrom(answer) {
-  if (!answer.access_token || !answer.refresh_token) throw new Error('OpenAI gaf geen volledige sessie terug');
+  if (!answer.access_token || !answer.refresh_token) throw new Error(`OpenAI gaf geen volledige sessie terug (${Object.keys(answer).join(', ')})`);
   return {
     accessToken: answer.access_token,
     refreshToken: answer.refresh_token,
@@ -110,7 +114,9 @@ function sessionFrom(answer) {
 }
 
 // Wacht op deze pc op het antwoord dat de browser na het inloggen terugstuurt.
-function listen(state, signal, page) {
+// De browser krijgt pas antwoord via respond (een pagina) of redirect (een volgend adres), als
+// bekend is hoe het verder gaat.
+function listen(state, signal) {
   return new Promise((ready, reject) => {
     let finish;
     const callback = new Promise((resolve, rejectCallback) => { finish = { resolve, reject: rejectCallback }; });
@@ -123,8 +129,11 @@ function listen(state, signal, page) {
         response.writeHead(404).end();
         return;
       }
-      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', connection: 'close' }).end(page);
-      finish.resolve(url.searchParams);
+      finish.resolve({
+        params: url.searchParams,
+        respond: (page) => response.headersSent || response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', connection: 'close' }).end(page),
+        redirect: (href) => response.writeHead(302, { location: href, 'cache-control': 'no-store', connection: 'close' }).end(),
+      });
     });
     const close = () => {
       server.close();
@@ -136,16 +145,18 @@ function listen(state, signal, page) {
   });
 }
 
-async function authorize({ account, askConsent, signal, page }) {
+// openPage brengt de browser naar het inlogadres; onCallback krijgt de manier om de browser te antwoorden.
+async function authorize({ account, askConsent, signal, openPage, onCallback }) {
   const state = random();
   const nonce = random();
   const verifier = random();
-  const { port, callback } = await listen(state, signal, page);
+  const { port, callback } = await listen(state, signal);
   const redirectUri = `http://127.0.0.1:${port}${CALLBACK_PATH}`;
   const url = new URL(AUTHORIZE_URL);
   url.search = new URLSearchParams({
     client_id: account?.clientId ?? NEW_CLIENT,
-    ...(account ? { login_hint: account.email } : { agent_name_hint: 'Clipsense' }),
+    ...(!account && { agent_name_hint: 'Clipsense' }),
+    ...(account?.email && { login_hint: account.email }),
     // id_token_hint is optioneel en blijft weg: Windows opent geen adressen boven 2081 tekens.
     ...(askConsent && { prompt: 'consent' }),
     ext_agent_host_id: store.hostId,
@@ -158,20 +169,29 @@ async function authorize({ account, askConsent, signal, page }) {
     code_challenge_method: 'S256',
     code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
   }).toString();
-  await shell.openExternal(url.href);
+  await openPage(url.href);
 
-  const result = await callback;
-  if (result.get('error')) throw fail(result.get('error') === 'access_denied' ? 'chatgptDenied' : 'chatgptFailed');
+  const { params: result, respond, redirect } = await callback;
+  onCallback({ respond, redirect });
+  if (result.get('error')) {
+    throw Object.assign(fail(result.get('error') === 'access_denied' ? 'chatgptDenied' : 'chatgptFailed'), { reason: result.get('error') });
+  }
   if (result.has('iss') && result.get('iss') !== ISSUER) throw new Error('Antwoord komt niet van OpenAI');
   const clientId = result.get('client_id') ?? account?.clientId;
-  if (!clientId || clientId === NEW_CLIENT || (account && clientId !== account.clientId)) throw new Error('OpenAI gaf geen geldig appnummer terug');
+  if (!clientId || clientId === NEW_CLIENT || (account && clientId !== account.clientId)) throw new Error(`OpenAI gaf geen geldig appnummer terug (${[...result.keys()].join(', ')})`);
 
-  const answer = await post(TOKEN_URL, {
-    grant_type: 'authorization_code', client_id: clientId, code: result.get('code') ?? '', code_verifier: verifier,
-    redirect_uri: redirectUri, resource: RESOURCE,
-  });
+  let answer;
+  try {
+    answer = await post(TOKEN_URL, {
+      grant_type: 'authorization_code', client_id: clientId, code: result.get('code') ?? '', code_verifier: verifier,
+      redirect_uri: redirectUri, resource: RESOURCE,
+    });
+  } catch (error) {
+    // Het uitgegeven nummer blijft geldig, ook als deze code niet werkt.
+    throw Object.assign(error, { clientId });
+  }
   const claims = await verifyIdToken(answer.id_token, { clientId, nonce });
-  if (account && claims.sub !== account.subject) throw fail('chatgptOtherAccount');
+  if (account?.subject && claims.sub !== account.subject) throw fail('chatgptOtherAccount');
   return {
     clientId,
     subject: claims.sub,
@@ -181,21 +201,44 @@ async function authorize({ account, askConsent, signal, page }) {
   };
 }
 
+// OpenAI schrijft voor om na invalid_grant opnieuw toestemming te vragen met het net uitgegeven
+// nummer. Dat gebeurt één keer, in hetzelfde tabblad.
+async function authorizeWithRetry(options) {
+  let browser;
+  const onCallback = (answer) => {
+    browser = answer;
+    options.onCallback(answer);
+  };
+  try {
+    return await authorize({ ...options, openPage: (href) => shell.openExternal(href), onCallback });
+  } catch (error) {
+    if (error.reason !== 'invalid_grant' || !error.clientId) throw error;
+    const account = options.account ?? { clientId: error.clientId, subject: null, email: '', scopes: [] };
+    // Bewaar het nummer, zodat een volgende poging geen nieuwe registratie maakt.
+    if (!store.account) {
+      store.account = account;
+      save();
+    }
+    return authorize({ ...options, account, openPage: (href) => browser.redirect(href), onCallback });
+  }
+}
+
 // Opent de inlogpagina in de browser. other: met een ander account dan het vorige.
-// page is de webpagina die de browser na afloop toont.
-async function signIn({ other = false, page }) {
+// getPage geeft de webpagina die de browser na afloop toont, voor gelukt of mislukt.
+async function signIn({ other = false, getPage }) {
   if (!safeStorage.isEncryptionAvailable()) return { error: 'chatgptNoEncryption' };
   attempt?.abort(fail('cancelled'));
   const current = new AbortController();
   attempt = current;
+  let respond = () => {};
   const timer = setTimeout(() => current.abort(fail('chatgptTimeout')), SIGN_IN_TIMEOUT_MS);
   try {
     if (!store.hostId) {
       store.hostId = `urn:uuid:${crypto.randomUUID()}`;
       save();
     }
-    const account = await authorize({
-      account: other ? null : store.account, askConsent: !other && getState().status === 'noPlan', signal: current.signal, page,
+    const account = await authorizeWithRetry({
+      account: other ? null : store.account, askConsent: !other && getState().status === 'noPlan', signal: current.signal, onCallback: (answer) => { respond = answer.respond; },
     });
     // Geannuleerd terwijl het antwoord al binnenkwam.
     current.signal.throwIfAborted();
@@ -203,12 +246,16 @@ async function signIn({ other = false, page }) {
     const firstTime = !store.welcomed && account.scopes.includes(PLAN_SCOPE);
     if (firstTime) store.welcomed = true;
     save();
+    respond(getPage(true));
     return { error: null, firstTime };
   } catch (error) {
+    respond(getPage(false));
     if (error.code === 'cancelled') return { error: null, cancelled: true };
     if (!error.code?.startsWith?.('chatgpt')) console.error('Inloggen bij ChatGPT mislukt:', error.message);
     else if (error.reason) console.error('Inloggen bij ChatGPT geweigerd:', error.status, error.reason);
-    return { error: error.code?.startsWith?.('chatgpt') ? error.code : 'chatgptFailed' };
+    // detail vertelt welke stap misging; er staan nooit tokens in.
+    const detail = [error.status, error.reason ?? (error.code?.startsWith?.('chatgpt') ? null : error.message)].filter(Boolean).join(' ');
+    return { error: error.code?.startsWith?.('chatgpt') ? error.code : 'chatgptFailed', detail };
   } finally {
     clearTimeout(timer);
     // Sluit ook de luisteraar op deze pc.
