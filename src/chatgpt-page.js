@@ -7,6 +7,7 @@ const chatgptPage = (() => {
     const { status, email, waiting } = state.chatgpt;
     const signedOut = status === 'signedOut';
     const text = waiting ? 'chatgptWaiting' : { signedOut: 'chatgptSignedOut', noPlan: 'chatgptNoPlan', ready: 'chatgptReady' }[status];
+    renderPill('chatgpt-pill', waiting ? 'busy' : status === 'ready' ? 'on' : 'off');
     $('chatgpt-status').textContent = t(text, { email });
     $('chatgpt-sign-in').hidden = waiting || status === 'ready';
     // Uitgelogd, maar het vorige account is nog bekend.

@@ -38,6 +38,9 @@ function renderState() {
   $('video-dir').textContent = state.videoDir;
   $('taste-count').textContent = state.tasteCount ? t('tasteCount', { count: state.tasteCount }) : t('tasteEmpty');
   $('taste-forget').disabled = !state.tasteCount;
+  $('name').setAttribute('aria-label', t('nameLabel'));
+  $('name-edit').title = t('nameEdit');
+  $('name-edit').setAttribute('aria-label', t('nameEdit'));
   $('version').textContent = t('version', { version: state.version });
   renderChanges();
   homeTimeline.setTheme(state.theme);
@@ -103,8 +106,16 @@ function renderClaude() {
   $('claude-connect').textContent = t(connecting ? 'claudeConnecting' : 'claudeConnect');
 }
 
+// Laat bovenaan een kaart in één oogopslag zien of het account gekoppeld is.
+function renderPill(id, status) {
+  $(id).textContent = t({ on: 'pillOn', off: 'pillOff', busy: 'pillBusy' }[status]);
+  $(id).classList.toggle('on', status === 'on');
+}
+
 function renderClaudeCode() {
   const { status, plan } = state.claude.code;
+  const ready = state.claude.mode === 'subscription' ? status === 'ready' : state.claude.connected;
+  renderPill('claude-pill', ready ? 'on' : state.claude.mode === 'subscription' && status === 'unknown' ? 'busy' : 'off');
   const keys = { unknown: 'codeUnknown', missing: 'codeMissing', signedOut: 'codeSignedOut', ready: 'codeReady', error: 'codeError' };
   $('code-status').textContent = status === 'ready' && plan
     ? t('codeReadyPlan', { plan: plan[0].toUpperCase() + plan.slice(1) })
@@ -140,8 +151,7 @@ function showPage(page) {
     else $(`nav-${name}`).removeAttribute('aria-current');
   }
   if (page === 'profile') {
-    $('name').value = state.name;
-    $('name-saved').textContent = '';
+    editName(!state.name);
     $('dir-error').textContent = '';
     $('claude-key').value = '';
     $('claude-error').textContent = '';
@@ -248,18 +258,32 @@ $('nav-profile').onclick = () => showPage('profile');
 $('nav-update').onclick = () => api.installUpdate();
 $('check').onclick = () => (update.state === 'ready' ? api.installUpdate() : api.checkForUpdate());
 
+// De naam staat als kop op de pagina en wordt een invulveld als je hem wijzigt.
+function editName(editing) {
+  $('name').value = state.name;
+  $('name-view').hidden = editing;
+  $('name-form').hidden = !editing;
+}
+
 $('name-form').onsubmit = async (event) => {
   event.preventDefault();
   state = await api.saveProfile({ name: $('name').value });
   renderState();
-  $('name').value = state.name;
-  $('name-saved').textContent = t('saved');
+  editName(!state.name);
+  if (state.name) $('name-edit').focus();
 };
-$('name').oninput = () => { $('name-saved').textContent = ''; };
+$('name-edit').onclick = () => {
+  editName(true);
+  $('name').select();
+};
+$('name').onkeydown = (event) => {
+  if (event.key !== 'Escape' || !state.name) return;
+  editName(false);
+  $('name-edit').focus();
+};
 
 $('language').onchange = async () => {
   state = await api.saveProfile({ language: $('language').value });
-  $('name-saved').textContent = '';
   $('dir-error').textContent = '';
   $('claude-error').textContent = '';
   $('chatgpt-error').textContent = '';

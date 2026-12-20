@@ -236,64 +236,33 @@
     <main id="profile" hidden>
       <header class="profile-head">
         <span id="avatar-big" aria-hidden="true"></span>
-        <div>
-          <h1 class="display" id="profile-name"></h1>
+        <div class="who">
+          <div id="name-view">
+            <h1 class="display" id="profile-name"></h1>
+            <button id="name-edit" type="button" class="icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20l1-4.5L16.2 4.3a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19 4 20ZM14.5 6l3.5 3.5"/></svg></button>
+          </div>
+          <form id="name-form" hidden>
+            <input id="name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+            <button type="submit" class="primary" data-t="save"></button>
+          </form>
+        </div>
+        <div class="release">
           <p id="version"></p>
+          <button id="check" type="button"></button>
+          <span id="update-status" class="note" role="status"></span>
         </div>
       </header>
+
       <div class="page">
-
-        <form id="name-form" class="setting">
-          <div>
-            <label for="name" data-t="nameLabel"></label>
-            <p id="name-hint" data-t="nameHint"></p>
-          </div>
-          <div class="control">
-            <input id="name" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="name-hint">
-            <button type="submit" data-t="save"></button>
-            <span id="name-saved" class="note" role="status"></span>
-          </div>
-        </form>
-
-        <div class="setting">
-          <label for="language" data-t="languageLabel"></label>
-          <div class="control">
-            <select id="language">
-              <option value="en">English</option>
-              <option value="nl">Nederlands</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="setting" role="radiogroup" aria-labelledby="theme-label">
-          <h2 id="theme-label" data-t="themeLabel"></h2>
-          <div class="control">
-            <div class="segments">
-              <label><input type="radio" name="theme" value="dark"><span data-t="dark"></span></label>
-              <label><input type="radio" name="theme" value="light"><span data-t="light"></span></label>
-            </div>
-          </div>
-        </div>
-
-        <div class="setting">
-          <div>
-            <h2 data-t="folderLabel"></h2>
-            <p data-t="folderHint"></p>
-          </div>
-          <div class="control">
-            <span id="video-dir" class="path"></span>
-            <button id="change-dir" type="button" data-t="change"></button>
-            <button id="open-dir" type="button" data-t="open"></button>
-            <span id="dir-error" class="note error" role="alert"></span>
-          </div>
-        </div>
-
-        <div class="setting">
-          <div>
-            <h2 id="claude-label">Claude</h2>
-            <p data-t="claudeHint"></p>
-          </div>
-          <div class="control">
+        <h2 data-t="profileAccounts"></h2>
+        <div class="cards two">
+          <section class="card" aria-labelledby="claude-label">
+            <header>
+              <span class="logo burst"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 12.3L21.5 13.3M13.7 13.4L18.8 17.3M12.8 14.0L15.4 20.5M11.7 14.2L10.7 21.5M10.6 13.7L6.7 18.8M10.0 12.8L3.5 15.4M9.8 11.7L2.5 10.7M10.3 10.6L5.2 6.7M11.2 10.0L8.6 3.5M12.3 9.8L13.3 2.5M13.4 10.3L17.3 5.2M14.0 11.2L20.5 8.6"/></svg></span>
+              <h3 id="claude-label">Claude</h3>
+              <span id="claude-pill" class="pill"></span>
+            </header>
+            <p class="note" data-t="claudeHint"></p>
             <div class="segments" role="radiogroup" aria-labelledby="claude-label">
               <label><input type="radio" name="claude-mode" value="subscription"><span data-t="claudeSubscription"></span></label>
               <label><input type="radio" name="claude-mode" value="apiKey"><span data-t="claudeApiKey"></span></label>
@@ -305,7 +274,7 @@
               <button id="code-check" type="button" data-t="codeCheck"></button>
             </div>
             <form id="claude-form" class="panel">
-              <span class="path note" data-t="claudeKeyHint"></span>
+              <span class="path" data-t="claudeKeyHint"></span>
               <input id="claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
               <button id="claude-connect" type="submit" class="primary"></button>
               <button id="claude-get-key" type="button" data-t="claudeGetKey"></button>
@@ -315,44 +284,63 @@
               <span id="claude-status" class="path" role="status"></span>
               <button id="claude-disconnect" type="button" data-t="claudeDisconnect"></button>
             </div>
-          </div>
+          </section>
+
+          <section class="card" aria-labelledby="chatgpt-label">
+            <header>
+              <span class="logo"><i class="chatgpt-logo" aria-hidden="true"></i></span>
+              <h3 id="chatgpt-label">ChatGPT</h3>
+              <span id="chatgpt-pill" class="pill"></span>
+            </header>
+            <p class="note" data-t="chatgptHint"></p>
+            <div class="panel">
+              <span id="chatgpt-status" class="path" role="status"></span>
+              <button id="chatgpt-sign-in" type="button" class="chatgpt-button"><i class="chatgpt-logo" aria-hidden="true"></i><span data-t="chatgptContinue"></span></button>
+              <button id="chatgpt-other" type="button" data-t="chatgptOther"></button>
+              <button id="chatgpt-cancel" type="button" data-t="chatgptCancel"></button>
+              <button id="chatgpt-manage" type="button" class="manage-usage" data-t="chatgptManage"></button>
+              <button id="chatgpt-sign-out" type="button" data-t="claudeDisconnect"></button>
+              <span id="chatgpt-error" class="note error" role="alert"></span>
+            </div>
+          </section>
         </div>
 
-        <div class="setting">
-          <div>
-            <h2>ChatGPT</h2>
-            <p data-t="chatgptHint"></p>
-          </div>
-          <div class="control">
-            <span id="chatgpt-status" class="path" role="status"></span>
-            <button id="chatgpt-sign-in" type="button" class="chatgpt-button"><i class="chatgpt-logo" aria-hidden="true"></i><span data-t="chatgptContinue"></span></button>
-            <button id="chatgpt-other" type="button" data-t="chatgptOther"></button>
-            <button id="chatgpt-cancel" type="button" data-t="chatgptCancel"></button>
-            <button id="chatgpt-manage" type="button" class="manage-usage" data-t="chatgptManage"></button>
-            <button id="chatgpt-sign-out" type="button" data-t="claudeDisconnect"></button>
-            <span id="chatgpt-error" class="note error" role="alert"></span>
-          </div>
-        </div>
+        <h2 data-t="profilePreferences"></h2>
+        <div class="cards three">
+          <section class="card" aria-labelledby="theme-label">
+            <header><h3 id="theme-label" data-t="themeLabel"></h3></header>
+            <div class="themes" role="radiogroup" aria-labelledby="theme-label">
+              <label><input type="radio" name="theme" value="dark"><i class="mini dark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><span data-t="dark"></span></label>
+              <label><input type="radio" name="theme" value="light"><i class="mini light" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><span data-t="light"></span></label>
+            </div>
+            <div class="panel">
+              <label for="language" data-t="languageLabel"></label>
+              <select id="language">
+                <option value="en">English</option>
+                <option value="nl">Nederlands</option>
+              </select>
+            </div>
+          </section>
 
-        <div class="setting">
-          <div>
-            <h2 data-t="tasteLabel"></h2>
-            <p data-t="tasteHint"></p>
-          </div>
-          <div class="control">
+          <section class="card" aria-labelledby="folder-label">
+            <header><h3 id="folder-label" data-t="folderLabel"></h3></header>
+            <p class="note" data-t="folderHint"></p>
+            <span id="video-dir" class="path"></span>
+            <div class="panel">
+              <button id="open-dir" type="button" data-t="open"></button>
+              <button id="change-dir" type="button" data-t="change"></button>
+              <span id="dir-error" class="note error" role="alert"></span>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="taste-label">
+            <header><h3 id="taste-label" data-t="tasteLabel"></h3></header>
+            <p class="note" data-t="tasteHint"></p>
             <span id="taste-count" class="path" role="status"></span>
-            <button id="taste-forget" type="button" data-t="tasteForget"></button>
-          </div>
-        </div>
-
-        <div class="setting">
-          <div>
-            <h2 data-t="updatesLabel"></h2>
-          </div>
-          <div class="control">
-            <button id="check" type="button"></button>
-            <span id="update-status" class="note" role="status"></span>
-          </div>
+            <div class="panel">
+              <button id="taste-forget" type="button" data-t="tasteForget"></button>
+            </div>
+          </section>
         </div>
       </div>
     </main>
