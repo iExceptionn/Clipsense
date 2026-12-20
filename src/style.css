@@ -194,16 +194,17 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .note.error { flex-basis: 100%; color: var(--error); }
 
 /* Zwevende bolletjes boven elke pagina. --x en --y (0 tot 1) komen uit floating.js. */
-.floating {
+#floating {
   --gap: 12px; --top: 72px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   position: fixed; z-index: 10; touch-action: none; cursor: grab;
   left: calc(var(--gap) + var(--x) * (100vw - 2 * var(--gap)));
   top: calc(var(--top) + var(--y) * (100vh - var(--top) - var(--gap)));
   translate: calc(var(--x) * -100%) calc(var(--y) * -100%);
 }
-.floating.dragging, .floating.dragging * { cursor: grabbing; }
-.floating.front { z-index: 11; }
-.floating svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; }
+#floating.right { align-items: flex-end; }
+#floating.dragging, #floating.dragging * { cursor: grabbing; }
+#floating svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; }
 /* De ring om het bolletje vult zich met het verbruik. */
 .bubble {
   width: 52px; height: 52px; min-height: 0; padding: 4px; border: 0; border-radius: 50%; cursor: inherit;
@@ -222,7 +223,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .floating-panel h2 { flex: 1; font-size: 15px; font-weight: 700; }
 .floating-panel .burst { color: #d97757; }
 .floating-panel .burst svg { width: 20px; height: 20px; }
-.floating .close { margin-right: -8px; }
+#floating .close { margin-right: -8px; }
 #usage-limits { margin: 6px 0 12px; padding: 0; list-style: none; display: grid; gap: 14px; }
 #usage-limits li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
 #usage-limits b { font-weight: 600; }

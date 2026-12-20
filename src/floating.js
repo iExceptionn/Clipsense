@@ -1,69 +1,105 @@
-// Een zwevend bolletje dat je kunt verslepen en openklappen. Het staat buiten de pagina's en blijft
-// dus altijd in beeld. Plek en stand worden onthouden onder key.
-function createFloating({ widget, key, place, onOpen }) {
-  const bubble = widget.querySelector('.bubble');
-  const panel = widget.querySelector('.floating-panel');
-  const close = widget.querySelector('.close');
+// De zwevende bolletjes: één stapel die je als geheel versleept en die op elke pagina in beeld blijft.
+// Klapt er een open, dan schuift de ander opzij.
+const floating = (() => {
+  const stack = $('floating');
+  const STORAGE_KEY = 'usage-widget';
   // Pas na deze afstand is het slepen in plaats van klikken.
   const DRAG_PX = 5;
   const KEY_STEP = 0.05;
 
   const clamp = (value) => Math.min(1, Math.max(0, value));
 
-  // x en y zijn een deel van de vrije ruimte, van 0 tot 1, zodat hij bij elk vensterformaat in beeld blijft.
-  place = { ...place, open: false };
+  // x en y zijn een deel van de vrije ruimte, van 0 tot 1, zodat de stapel bij elk vensterformaat in
+  // beeld blijft. open bevat de id's van de opengeklapte bolletjes.
+  let place = { x: 0, y: 1, open: [] };
+  const items = [];
+  let drag = null;
+  let dragged = false;
+
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) {
-      place = { x: clamp(saved.x), y: clamp(saved.y), open: saved.open === true };
+      place = { x: clamp(saved.x), y: clamp(saved.y), open: Array.isArray(saved.open) ? saved.open : [] };
     }
   } catch {
     // Onleesbaar bewaard: gebruik de standaardplek.
   }
 
+  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(place));
+
   function applyPlace() {
-    widget.style.setProperty('--x', place.x);
-    widget.style.setProperty('--y', place.y);
+    stack.style.setProperty('--x', place.x);
+    stack.style.setProperty('--y', place.y);
+    stack.classList.toggle('right', place.x > 0.5);
   }
 
-  const save = () => localStorage.setItem(key, JSON.stringify(place));
-
-  // label is wat het bolletje vertelt als hij dicht is.
-  function render(label) {
-    bubble.hidden = place.open;
-    panel.hidden = !place.open;
-    bubble.title = label;
-    bubble.setAttribute('aria-label', label);
-    close.title = t('usageClose');
-    close.setAttribute('aria-label', t('usageClose'));
+  // De ruimte waarbinnen de stapel mag bewegen.
+  function getRoom() {
+    const style = getComputedStyle(stack);
+    const left = parseFloat(style.getPropertyValue('--gap'));
+    const top = parseFloat(style.getPropertyValue('--top'));
+    return { left, top, width: innerWidth - 2 * left, height: innerHeight - top - left };
   }
 
-  function setOpen(open) {
-    place.open = open;
+  // Passen ze niet allebei open in het venster, dan blijft alleen keep open.
+  function fit(keep) {
+    if (place.open.length < 2 || stack.offsetHeight <= getRoom().height) return;
+    place.open = [keep ?? place.open.at(-1)];
     save();
-    render(bubble.title);
-    (open ? close : bubble).focus({ preventScroll: true });
-    if (open) onOpen?.();
+    items.forEach((item) => item.show());
+  }
+
+  // Voegt het bolletje in widget toe aan de stapel.
+  function add({ widget, onOpen }) {
+    const bubble = widget.querySelector('.bubble');
+    const panel = widget.querySelector('.floating-panel');
+    const close = widget.querySelector('.close');
+    const isOpen = () => place.open.includes(widget.id);
+
+    function show() {
+      bubble.hidden = isOpen();
+      panel.hidden = !isOpen();
+    }
+
+    function setOpen(open) {
+      place.open = place.open.filter((id) => id !== widget.id);
+      if (open) place.open.push(widget.id);
+      save();
+      show();
+      fit(widget.id);
+      (open ? close : bubble).focus({ preventScroll: true });
+      if (open) onOpen?.();
+    }
+
+    // label is wat het bolletje vertelt als het dicht is.
+    function render(label) {
+      show();
+      bubble.title = label;
+      bubble.setAttribute('aria-label', label);
+      close.title = t('usageClose');
+      close.setAttribute('aria-label', t('usageClose'));
+    }
+
+    // Na slepen volgt nog een klik; die telt niet. Enter en spatie geven detail 0.
+    bubble.onclick = (event) => { if (!dragged || event.detail === 0) setOpen(true); };
+    close.onclick = () => setOpen(false);
+    widget.onkeydown = (event) => { if (event.key === 'Escape' && isOpen()) setOpen(false); };
+
+    items.push({ show });
+    return { render, isOpen };
   }
 
   // ---------- Verplaatsen ----------
 
-  let drag = null;
-  let dragged = false;
-
-  widget.onpointerdown = (event) => {
+  stack.onpointerdown = (event) => {
     if (event.button !== 0) return;
     dragged = false;
-    // Het laatst aangeraakte bolletje ligt bovenop.
-    for (const other of document.querySelectorAll('.floating')) other.classList.toggle('front', other === widget);
     if (event.target.closest('.close')) return;
-    const box = widget.getBoundingClientRect();
-    const style = getComputedStyle(widget);
-    const gap = parseFloat(style.getPropertyValue('--gap'));
-    const top = parseFloat(style.getPropertyValue('--top'));
+    const box = stack.getBoundingClientRect();
+    const room = getRoom();
     drag = {
-      fromX: event.clientX, fromY: event.clientY, left: box.left, top: box.top,
-      minX: gap, minY: top, roomX: innerWidth - box.width - 2 * gap, roomY: innerHeight - box.height - top - gap,
+      fromX: event.clientX, fromY: event.clientY, left: box.left - room.left, top: box.top - room.top,
+      roomX: room.width - box.width, roomY: room.height - box.height,
     };
   };
   // Op het venster, want een snelle beweging is het bolletje al voorbij voordat het slepen begint.
@@ -74,26 +110,22 @@ function createFloating({ widget, key, place, onOpen }) {
     if (!dragged) {
       if (Math.hypot(dx, dy) < DRAG_PX) return;
       dragged = true;
-      widget.setPointerCapture(event.pointerId);
-      widget.classList.add('dragging');
+      stack.setPointerCapture(event.pointerId);
+      stack.classList.add('dragging');
     }
-    place.x = drag.roomX > 0 ? clamp((drag.left + dx - drag.minX) / drag.roomX) : 0;
-    place.y = drag.roomY > 0 ? clamp((drag.top + dy - drag.minY) / drag.roomY) : 0;
+    place.x = drag.roomX > 0 ? clamp((drag.left + dx) / drag.roomX) : 0;
+    place.y = drag.roomY > 0 ? clamp((drag.top + dy) / drag.roomY) : 0;
     applyPlace();
   });
   const endDrag = () => {
     if (dragged) save();
     drag = null;
-    widget.classList.remove('dragging');
+    stack.classList.remove('dragging');
   };
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
 
-  widget.onkeydown = (event) => {
-    if (event.key === 'Escape' && place.open) {
-      setOpen(false);
-      return;
-    }
+  stack.onkeydown = (event) => {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -103,10 +135,10 @@ function createFloating({ widget, key, place, onOpen }) {
     save();
   };
 
-  // Na slepen volgt nog een klik; die telt niet. Enter en spatie geven detail 0.
-  bubble.onclick = (event) => { if (!dragged || event.detail === 0) setOpen(true); };
-  close.onclick = () => setOpen(false);
+  // Ook als er later iets in beeld komt of het venster kleiner wordt.
+  new ResizeObserver(() => fit()).observe(stack);
+  window.addEventListener('resize', () => fit());
 
   applyPlace();
-  return { render, isOpen: () => place.open };
-}
+  return { add };
+})();

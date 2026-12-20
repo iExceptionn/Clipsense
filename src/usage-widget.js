@@ -32,7 +32,7 @@ const usageWidget = (() => {
     const fullest = usage.limits.reduce((a, b) => (b.percent > a.percent ? b : a));
     bubble.style.setProperty('--used', fullest.percent);
     bubble.style.setProperty('--tone', tone(fullest.percent));
-    floating.render(t('usageBubble', { name: limitName(fullest), percent: fullest.percent }));
+    item.render(t('usageBubble', { name: limitName(fullest), percent: fullest.percent }));
 
     $('usage-limits').replaceChildren(...usage.limits.map((limit) => {
       const row = element('li');
@@ -60,16 +60,14 @@ const usageWidget = (() => {
     render();
   }
 
-  const floating = createFloating({
-    widget, key: 'usage-widget', place: { x: 0, y: 1 }, onOpen: () => refresh(),
-  });
+  const item = floating.add({ widget, onOpen: () => refresh() });
 
   function start() {
     refresh();
     setInterval(() => {
       if (document.hidden) return;
       render();
-      if (Date.now() - askedAt >= (floating.isOpen() ? OPEN_REFRESH_MS : CLOSED_REFRESH_MS)) refresh();
+      if (Date.now() - askedAt >= (item.isOpen() ? OPEN_REFRESH_MS : CLOSED_REFRESH_MS)) refresh();
     }, 30_000);
     // Een video die klaar is, heeft verbruik gekost.
     api.clipper.onEvent(({ type }) => { if (type === 'changed') refresh(); });

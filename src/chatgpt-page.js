@@ -1,7 +1,7 @@
 // De ChatGPT-koppeling op het profiel, met het bijbehorende zwevende bolletje.
 const chatgptPage = (() => {
   const widget = $('chatgpt-usage');
-  const floating = createFloating({ widget, key: 'chatgpt-widget', place: { x: 0.055, y: 1 } });
+  const item = floating.add({ widget });
 
   function render() {
     const { status, email, waiting } = state.chatgpt;
@@ -15,7 +15,7 @@ const chatgptPage = (() => {
     $('chatgpt-manage').hidden = waiting || status !== 'ready';
     $('chatgpt-sign-out').hidden = waiting || signedOut;
     widget.hidden = status !== 'ready';
-    floating.render(t('chatgptUsageTitle'));
+    item.render(t('chatgptUsageTitle'));
   }
 
   async function signIn(other) {
