@@ -9,7 +9,7 @@ let apiKey = null;
 
 const keyFile = () => path.join(app.getPath('userData'), 'claude.key');
 
-function createClient(key) {
+function createClient(key, options = {}) {
   return new Anthropic({
     apiKey: key,
     // Vast ingesteld, zodat omgevingsvariabelen op de pc de sleutel niet ergens anders heen sturen.
@@ -17,6 +17,7 @@ function createClient(key) {
     baseURL: 'https://api.anthropic.com',
     timeout: 20_000,
     maxRetries: 1,
+    ...options,
   });
 }
 
@@ -60,4 +61,30 @@ function disconnect() {
   apiKey = null;
 }
 
-module.exports = { load, getState, connect, disconnect };
+// Stelt Claude een vraag en geeft het antwoord terug in de vorm van het schema.
+async function ask({ prompt, schema, signal }) {
+  const fail = (code) => Object.assign(new Error(code), { code });
+  if (!apiKey) throw fail('claudeNotConnected');
+  let message;
+  try {
+    message = await createClient(apiKey, { timeout: 10 * 60_000 }).beta.messages.stream({
+      model: MODEL,
+      max_tokens: 32_000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      // Weigert het veiligheidsfilter onterecht, dan neemt een ander model de vraag over.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      messages: [{ role: 'user', content: prompt }],
+    }, { signal }).finalMessage();
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) throw fail('claudeKeyInvalid');
+    if (error instanceof Anthropic.RateLimitError) throw fail('claudeLimit');
+    if (error instanceof Anthropic.APIConnectionError) throw fail('claudeOffline');
+    throw error;
+  }
+  if (message.stop_reason !== 'end_turn') throw new Error(`Claude stopte met ${message.stop_reason}`);
+  return JSON.parse(message.content.filter((block) => block.type === 'text').map((block) => block.text).join(''));
+}
+
+module.exports = { load, getState, connect, disconnect, ask };

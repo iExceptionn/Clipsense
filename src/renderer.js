@@ -7,6 +7,7 @@ const BAR_COUNT = 96;
 // De stukken op het startscherm die de afspeellijn als beste momenten markeert.
 const HITS = [[17, 29], [58, 76]];
 const SCAN_MS = 2400;
+const PAGES = ['home', 'clipper', 'profile'];
 
 let state;
 let update = { state: 'idle' };
@@ -36,6 +37,7 @@ function renderState() {
   homeTimeline.setTheme(state.theme);
   renderClaude();
   renderUpdate();
+  clipperPage.render();
 }
 
 function element(tag, className, text) {
@@ -113,10 +115,10 @@ function renderUpdate() {
 }
 
 function showPage(page) {
-  $('home').hidden = page !== 'home';
-  $('profile').hidden = page !== 'profile';
+  for (const name of PAGES) $(name).hidden = page !== name;
   if (page === 'home') homeTimeline.run();
-  for (const name of ['home', 'profile']) {
+  clipperPage.setVisible(page === 'clipper');
+  for (const name of PAGES) {
     if (name === page) $(`nav-${name}`).setAttribute('aria-current', 'page');
     else $(`nav-${name}`).removeAttribute('aria-current');
   }
@@ -217,6 +219,11 @@ async function greet() {
 // ---------- Acties ----------
 
 $('nav-home').onclick = () => showPage('home');
+$('nav-clipper').onclick = () => showPage('clipper');
+$('home-start').onclick = () => {
+  clipperPage.showNew();
+  showPage('clipper');
+};
 $('nav-profile').onclick = () => showPage('profile');
 $('nav-update').onclick = () => api.installUpdate();
 $('check').onclick = () => (update.state === 'ready' ? api.installUpdate() : api.checkForUpdate());
@@ -300,6 +307,7 @@ $('claude-disconnect').onclick = async () => {
 
 // ---------- Start ----------
 
+// Wordt aangeroepen door clipper-page.js, als alles geladen is.
 async function start() {
   state = await api.state();
   api.onUpdateStatus((status) => { update = status; renderUpdate(); });
@@ -311,4 +319,3 @@ async function start() {
   $('app').hidden = false;
   showPage('home');
 }
-start();

@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
   <title>Clipsense</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="clipper.css">
 </head>
 <body>
   <section id="splash">
@@ -31,6 +32,7 @@
         Clipsense
       </span>
       <button id="nav-home" type="button" class="tab" data-t="home"></button>
+      <button id="nav-clipper" type="button" class="tab">Clipper</button>
       </div>
       <div class="nav-right">
         <button id="nav-update" type="button" class="primary" data-t="updateNow" hidden></button>
@@ -52,6 +54,7 @@
       <div class="stage">
         <h1 class="display" data-t="homeTitle"></h1>
         <p data-t="homeText"></p>
+        <button id="home-start" type="button" class="primary big" data-t="homeStart"></button>
       </div>
       <canvas id="scan" aria-hidden="true"></canvas>
       </section>
@@ -61,6 +64,163 @@
         <h2 data-t="changesEarlier"></h2>
         <div id="earlier"></div>
       </aside>
+    </main>
+
+    <main id="clipper" hidden>
+      <aside id="library" aria-labelledby="library-title">
+        <h2 id="library-title" data-t="clipVideos"></h2>
+        <button id="library-new" type="button" class="primary" data-t="clipNew"></button>
+        <button id="library-queue" type="button" hidden><span></span><i class="meter"><i></i></i></button>
+        <div class="segments" role="radiogroup" aria-labelledby="library-title">
+          <label><input type="radio" name="library-view" value="active" checked><span data-t="clipActive"></span></label>
+          <label><input type="radio" name="library-view" value="archived"><span data-t="clipArchive"></span></label>
+        </div>
+        <ul id="library-list"></ul>
+        <p id="library-empty" class="note"></p>
+      </aside>
+
+      <section id="clip-new">
+        <form id="clip-form">
+          <h1 class="display" data-t="clipNewTitle"></h1>
+          <div>
+            <label for="clip-links" data-t="clipLinks"></label>
+            <textarea id="clip-links" rows="2" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" aria-describedby="clip-links-hint clip-form-error"></textarea>
+            <p id="clip-links-hint" class="note" data-t="clipLinksHint"></p>
+          </div>
+          <div class="choices">
+            <fieldset>
+              <legend data-t="clipFormat"></legend>
+              <div class="formats">
+                <label><input type="radio" name="new-format" value="9:16" checked><span><i class="shape tall"></i><b data-t="clipTall"></b><small>TikTok, Shorts</small></span></label>
+                <label><input type="radio" name="new-format" value="1:1"><span><i class="shape square"></i><b data-t="clipSquare"></b><small>Instagram</small></span></label>
+                <label><input type="radio" name="new-format" value="16:9"><span><i class="shape wide"></i><b data-t="clipWide"></b><small>YouTube</small></span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend data-t="clipLength"></legend>
+              <div class="segments">
+                <label><input type="radio" name="new-length" value="short"><span data-t="clipShort"></span></label>
+                <label><input type="radio" name="new-length" value="normal" checked><span data-t="clipNormal"></span></label>
+                <label><input type="radio" name="new-length" value="long"><span data-t="clipLong"></span></label>
+              </div>
+            </fieldset>
+          </div>
+          <span id="clip-form-error" class="note error" role="alert"></span>
+          <div class="row">
+            <button type="submit" class="primary big" data-t="clipFind"></button>
+            <button id="clip-file" type="button" class="big" data-t="clipFile"></button>
+          </div>
+          <p class="note" data-t="clipRights"></p>
+        </form>
+      </section>
+
+      <section id="clip-queue" hidden>
+        <header>
+          <div>
+            <h1 class="display" data-t="queueTitle"></h1>
+            <p id="queue-summary" role="status"></p>
+          </div>
+          <button id="queue-add" type="button" class="primary" data-t="queueAdd"></button>
+        </header>
+        <ol id="queue-list"></ol>
+        <p class="note" data-t="queueHint"></p>
+      </section>
+
+      <section id="clip-progress" hidden>
+        <h1 class="display"></h1>
+        <p id="progress-text" role="status"></p>
+        <ol id="progress-steps"></ol>
+        <div class="row">
+          <button id="progress-retry" type="button" class="primary" data-t="clipRetry"></button>
+          <button id="progress-cancel" type="button" data-t="clipCancel"></button>
+        </div>
+      </section>
+
+      <section id="clip-editor" hidden>
+        <header>
+          <h1 id="editor-title"></h1>
+          <div id="editor-formats" class="segments" role="radiogroup" aria-label="Format">
+            <label><input type="radio" name="edit-format" value="9:16"><span>9:16</span></label>
+            <label><input type="radio" name="edit-format" value="1:1"><span>1:1</span></label>
+            <label><input type="radio" name="edit-format" value="16:9"><span>16:9</span></label>
+          </div>
+          <button id="editor-undo" type="button" data-t="clipUndo"></button>
+          <button id="export-all" type="button" data-t="clipExportAll"></button>
+        </header>
+        <div id="preview">
+          <video id="editor-video" hidden preload="auto"></video>
+          <canvas id="preview-canvas" aria-hidden="true"></canvas>
+          <p id="preview-error" class="note error" data-t="clipNoPreview" hidden></p>
+        </div>
+        <div id="timeline">
+          <div class="row">
+            <button id="play" type="button" class="icon primary">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="play" d="M7 4.5v15l12-7.5Z"/><path class="pause" d="M8 5v14M16 5v14"/></svg>
+            </button>
+            <span id="editor-time"></span>
+            <button id="set-start" type="button" data-t="clipSetStart"></button>
+            <button id="set-end" type="button" data-t="clipSetEnd"></button>
+            <span class="spacer"></span>
+            <button id="zoom-out" type="button" class="icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <button id="zoom-in" type="button" class="icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          </div>
+          <div id="detail">
+            <canvas aria-hidden="true"></canvas>
+            <div id="range">
+              <span id="handle-start" role="slider" tabindex="0"></span>
+              <span id="handle-end" role="slider" tabindex="0"></span>
+            </div>
+          </div>
+          <canvas id="overview" aria-hidden="true"></canvas>
+        </div>
+        <aside id="clips" aria-labelledby="clips-title">
+          <h2 id="clips-title"></h2>
+          <div class="row">
+            <button id="add-clip" type="button" data-t="clipAdd"></button>
+            <button id="search-again" type="button" data-t="clipSearchAgain"></button>
+          </div>
+          <p id="editor-notice" class="note" role="status"></p>
+          <ul id="clip-list"></ul>
+          <div id="inspector">
+            <label><span data-t="clipTitleLabel"></span><input id="clip-title" type="text" maxlength="120" autocomplete="off"></label>
+            <p id="clip-reason" class="note"></p>
+            <div class="pair">
+              <label><span data-t="clipStart"></span><input id="clip-start" type="text" autocomplete="off" spellcheck="false"></label>
+              <label><span data-t="clipEnd"></span><input id="clip-end" type="text" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <label><span data-t="clipText"></span><input id="clip-text" type="text" maxlength="160" autocomplete="off"></label>
+            <div class="pair">
+              <label><span data-t="clipTextPosition"></span><select id="clip-text-position">
+                <option value="top" data-t="clipTop"></option>
+                <option value="middle" data-t="clipMiddle"></option>
+                <option value="bottom" data-t="clipBottom"></option>
+              </select></label>
+              <label><span data-t="clipFit"></span><select id="clip-fit">
+                <option value="fill" data-t="clipFill"></option>
+                <option value="blur" data-t="clipBlur"></option>
+              </select></label>
+            </div>
+            <label id="clip-focus-field"><span data-t="clipFocus"></span><input id="clip-focus" type="range" min="0" max="1" step="0.01"></label>
+            <div class="row actions">
+              <button id="clip-export" type="button" class="primary"></button>
+              <button id="clip-delete" type="button"></button>
+            </div>
+            <p id="export-status" class="note" role="status"></p>
+            <button id="export-show" type="button" data-t="clipShowFile" hidden></button>
+          </div>
+        </aside>
+      </section>
+
+      <dialog id="delete-dialog" aria-labelledby="delete-title">
+        <h2 id="delete-title"></h2>
+        <p data-t="clipDeleteText"></p>
+        <form method="dialog" class="row">
+          <button value="cancel" data-t="clipKeep" autofocus></button>
+          <button value="delete" class="danger" data-t="clipDeleteVideo"></button>
+        </form>
+      </dialog>
+      <div id="clip-menu" popover role="menu"></div>
+      <p id="toast" role="alert" hidden></p>
     </main>
 
     <main id="profile" hidden>
@@ -159,6 +319,9 @@
   <script src="strings.js"></script>
   <script src="changelog.js"></script>
   <script src="timeline.js"></script>
+  <script src="clip-preview.js"></script>
+  <script src="clip-timeline.js"></script>
   <script src="renderer.js"></script>
+  <script src="clipper-page.js"></script>
 </body>
 </html>

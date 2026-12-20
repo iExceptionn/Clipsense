@@ -112,7 +112,7 @@ nav button { -webkit-app-region: no-drag; }
 main { flex: 1; min-height: 0; overflow: auto; }
 #home { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 34vw, 460px); overflow: hidden; }
 #hero { min-height: 0; display: flex; flex-direction: column; padding-bottom: max(var(--foot), 56px); container-type: inline-size; }
-#hero h1 { max-width: 13ch; font-size: min(var(--headline), 10.5cqw); }
+#hero h1 { max-width: 13ch; font-size: min(var(--headline) * .84, 10.5cqw); }
 #hero p { margin-top: clamp(8px, 2.5vh, 20px); max-width: 46ch; font-size: clamp(15px, 2.5vh, 18px); color: var(--muted); }
 /* Wordt getekend door timeline.js, dat scroll-padding leest als marge links en rechts. */
 #scan { scroll-padding-left: var(--edge); flex: none; display: block; width: 100%; height: clamp(110px, 29vh, 260px); }

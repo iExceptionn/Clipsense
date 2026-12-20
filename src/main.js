@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const claude = require('./claude');
 const claudeCode = require('./claude-code');
+const clipper = require('./clipper');
 const settings = require('./settings');
 const updater = require('./updater');
 
@@ -33,8 +34,8 @@ function applyTheme() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 720,
+    width: 1280,
+    height: 820,
     minWidth: 640,
     minHeight: 480,
     backgroundColor: WINDOW_COLORS[settings.get().theme].background,
@@ -110,6 +111,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    // Nodig voor meldingen van Windows; gelijk aan appId in electron-builder.config.js.
+    app.setAppUserModelId('com.clipsense.app');
     settings.load();
     applyTheme();
     claude.load();
@@ -143,11 +146,13 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('update:install', () => updater.install());
     ipcMain.handle('update:auto-install', () => updater.autoInstall());
 
+    clipper.start(() => mainWindow);
     updater.start((status) => {
       if (mainWindow) mainWindow.webContents.send('update:status', status);
     });
     createWindow();
   });
 
+  app.on('before-quit', () => clipper.stop());
   app.on('window-all-closed', () => app.quit());
 }

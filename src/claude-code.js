@@ -4,6 +4,7 @@ const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { run } = require('./clipper/process');
 
 const STATUS_TIMEOUT_MS = 20_000;
 
@@ -60,4 +61,30 @@ function signIn() {
   }).on('error', (error) => console.error('Inlogvenster openen mislukt:', error.message));
 }
 
-module.exports = { refresh, signIn, getState: () => state };
+// Stelt een vraag via Claude Code. Zonder hulpmiddelen en instellingen van de gebruiker, zodat
+// tekst van een videopagina niets op de pc kan uitvoeren.
+async function ask({ prompt, schema, signal }) {
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const executable = findExecutable();
+  if (!executable) throw fail('claudeNotConnected');
+  // Een API-sleutel op de pc zou anders voorgaan op het abonnement.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ANTHROPIC_|CLAUDECODE$)/i.test(name)));
+  let output;
+  try {
+    output = await run(executable, [
+      '-p', '--output-format', 'json', '--json-schema', JSON.stringify(schema), '--model', 'sonnet',
+      '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence',
+    ], { input: prompt, signal, env, cwd: os.tmpdir() });
+  } catch (error) {
+    if (signal?.aborted || !error.stdout?.length) throw error;
+    output = error.stdout;
+  }
+  const answer = JSON.parse(output.toString('utf8'));
+  if (answer.structured_output) return answer.structured_output;
+  const text = String(answer.result ?? '');
+  if (/limit/i.test(text)) throw fail('claudeLimit');
+  if (/log ?in|auth/i.test(text)) throw fail('claudeNotConnected');
+  throw new Error(`Claude Code gaf geen bruikbaar antwoord: ${text.slice(0, 200)}`);
+}
+
+module.exports = { ask, refresh, signIn, getState: () => state };

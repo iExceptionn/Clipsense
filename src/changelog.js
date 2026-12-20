@@ -2,12 +2,24 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
-    version: '0.4.1',
+    version: '0.5.0',
     date: '2026-12-20',
-    title: { en: 'A calmer timeline', nl: 'Een rustigere tijdlijn' },
+    title: { en: 'The Clipper is here', nl: 'De Clipper is er' },
     changes: {
-      en: ['The timeline now moves in one calm, smooth wave.'],
-      nl: ['De tijdlijn beweegt nu in één rustige, vloeiende golf.'],
+      en: [
+        'Paste a YouTube link and Claude finds the best moments, using replays, comments and what is said.',
+        'Queue up a list of videos and follow the progress of each one.',
+        'Make clips longer or shorter on the timeline, delete them or add your own, with text on screen.',
+        'Export in portrait, square or landscape.',
+        'Go back to earlier videos, and archive, lock or delete them.',
+      ],
+      nl: [
+        'Plak een YouTube-link en Claude zoekt de beste momenten, met kijkpieken, reacties en wat er gezegd wordt.',
+        'Zet een hele rij video\'s klaar en volg de voortgang van elke video.',
+        'Maak clips langer of korter op de tijdbalk, verwijder ze of voeg ze zelf toe, met tekst in beeld.',
+        'Exporteer staand, vierkant of liggend.',
+        "Ga verder met eerdere video's, en archiveer, vergrendel of verwijder ze.",
+      ],
     },
   },
   {
