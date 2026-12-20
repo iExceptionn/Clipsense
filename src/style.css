@@ -13,6 +13,8 @@
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f6f7f9, #101216);
+  --nav: light-dark(#ffffff, #1b1e26);
+  --nav-line: light-dark(#d9dde4, #313642);
   --raised: light-dark(#ffffff, #1b1e25);
   --hover: light-dark(#e8eaef, #23272f);
   --line: light-dark(#dfe2e8, #262a33);
@@ -41,7 +43,7 @@ h1, h2, p { margin: 0; }
 .display { font-weight: 800; font-stretch: 125%; letter-spacing: -.025em; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
 
 button, input, select { font: inherit; color: inherit; }
-button, input[type=text], select { min-height: 40px; border-radius: 10px; }
+button, input[type=text], input[type=password], select { min-height: 40px; border-radius: 10px; }
 button {
   padding: 0 16px; border: 1px solid var(--control-line);
   background: transparent; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -51,7 +53,7 @@ button:active { transform: translateY(1px); }
 button:disabled { opacity: .5; cursor: default; background: transparent; transform: none; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 button.primary:hover { background: #ffd669; }
-input[type=text], select { padding: 0 12px; border: 1px solid var(--control-line); background: var(--raised); }
+input[type=text], input[type=password], select { padding: 0 12px; border: 1px solid var(--control-line); background: var(--raised); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* De tijdlijn: voortgangsbalk op het laadscherm, gevonden momenten op het startscherm. */
@@ -78,11 +80,13 @@ nav {
   flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding-left: calc(var(--edge) - 10px);
   padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 12px);
+  background: var(--nav); border-bottom: 1px solid var(--nav-line);
   -webkit-app-region: drag;
 }
 nav button { -webkit-app-region: no-drag; }
-.nav-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-color: transparent; font-size: 17px; font-weight: 800; font-stretch: 115%; letter-spacing: -.01em; }
+.nav-left { display: flex; align-items: center; gap: 20px; height: 100%; }
+.nav-right { height: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 20px 0 10px; border-right: 1px solid var(--nav-line); line-height: 28px; font-size: 17px; font-weight: 800; font-stretch: 115%; letter-spacing: -.01em; }
 .brand path { stroke-width: 2.6; stroke-linecap: round; }
 .mark-quiet { stroke: var(--control-line); }
 .mark-hit { stroke: var(--hit); }
@@ -90,9 +94,15 @@ nav button { -webkit-app-region: no-drag; }
 .icon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-color-scheme: dark) { .moon { display: none; } }
 @media (prefers-color-scheme: light) { .sun { display: none; } }
-.user { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 5px; border-color: transparent; min-width: 0; }
+.tab { position: relative; border-color: transparent; color: var(--muted); }
+.tab:hover, .tab[aria-current] { color: var(--text); }
+/* De gele streep ligt op de onderrand van de balk en markeert de huidige pagina. */
+.tab[aria-current]::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: -11px; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--hit);
+}
+.user { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 5px; min-width: 0; }
 .user:has(#avatar[hidden]) { padding-left: 14px; }
-.user[aria-current] { background: var(--hover); }
 #nav-name { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 #avatar {
   flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
@@ -125,7 +135,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .setting label, .setting h2 { font: inherit; font-weight: 700; }
 .setting p { color: var(--muted); font-size: 14px; }
 .control { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 10px; }
-.control input[type=text] { flex: 1; min-width: 160px; user-select: text; }
+.control input:is([type=text], [type=password]) { flex: 1; min-width: 160px; user-select: text; }
 .path { flex: 1 1 100%; overflow-wrap: anywhere; user-select: text; }
 .segments { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--hover); }
 .segments label { position: relative; cursor: pointer; }

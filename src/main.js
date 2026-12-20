@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const claude = require('./claude');
 const settings = require('./settings');
 const updater = require('./updater');
 
@@ -11,12 +12,13 @@ const WINDOW_COLORS = {
 };
 // Gelijk aan de hoogte van de navigatiebalk in style.css.
 const TITLE_BAR_HEIGHT = 60;
+const CLAUDE_KEYS_URL = 'https://platform.claude.com/settings/keys';
 
 let mainWindow = null;
 
 function titleBar() {
-  const { background, symbols } = WINDOW_COLORS[settings.get().theme];
-  return { color: background, symbolColor: symbols, height: TITLE_BAR_HEIGHT };
+  // Doorzichtig, zodat de kleur van de navigatiebalk of het laadscherm achter de vensterknoppen doorloopt.
+  return { color: '#00000000', symbolColor: WINDOW_COLORS[settings.get().theme].symbols, height: TITLE_BAR_HEIGHT };
 }
 
 // De interface volgt themeSource via light-dark() in style.css.
@@ -52,7 +54,12 @@ function createWindow() {
 
 function publicState() {
   const { name, language, theme, videoDir } = settings.get();
-  return { name, language, theme, videoDir, version: app.getVersion(), firstRun: settings.isFirstRun() };
+  return {
+    name, language, theme, videoDir,
+    version: app.getVersion(),
+    firstRun: settings.isFirstRun(),
+    claude: claude.getState(),
+  };
 }
 
 // Een update wist de installatiemap, dus daar mogen geen video's in staan.
@@ -103,6 +110,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     settings.load();
     applyTheme();
+    claude.load();
 
     ipcMain.handle('app:state', publicState);
     ipcMain.handle('profile:save', (_event, { name, language, theme }) => {
@@ -112,6 +120,12 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('videos:choose', async () => ({ error: await chooseVideoDir(), state: publicState() }));
     ipcMain.handle('videos:open', async () => ({ error: await openVideoDir(), state: publicState() }));
+    ipcMain.handle('claude:connect', async (_event, key) => ({ error: await claude.connect(key), state: publicState() }));
+    ipcMain.handle('claude:disconnect', () => {
+      claude.disconnect();
+      return publicState();
+    });
+    ipcMain.handle('claude:open-keys', () => shell.openExternal(CLAUDE_KEYS_URL));
     ipcMain.handle('update:status', () => updater.getStatus());
     ipcMain.handle('update:check', () => updater.check());
     ipcMain.handle('update:install', () => updater.install());

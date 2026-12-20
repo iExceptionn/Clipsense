@@ -23,12 +23,15 @@
 
   <div id="app" hidden>
     <nav>
-      <button id="nav-home" type="button" class="brand">
+      <div class="nav-left">
+      <span class="brand">
         <svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
           <path d="M2 8.5v5M6.5 6.5v9" class="mark-quiet"/><path d="M11 2v18M15.5 5v12" class="mark-hit"/><path d="M20 8v6" class="mark-quiet"/>
         </svg>
         Clipsense
-      </button>
+      </span>
+      <button id="nav-home" type="button" class="tab" data-t="home"></button>
+      </div>
       <div class="nav-right">
         <button id="nav-update" type="button" class="primary" data-t="updateNow" hidden></button>
         <button id="nav-theme" type="button" class="icon">
@@ -37,7 +40,7 @@
             <path class="moon" d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2Z"/>
           </svg>
         </button>
-        <button id="nav-profile" type="button" class="user">
+        <button id="nav-profile" type="button" class="tab user">
           <span id="avatar" aria-hidden="true"></span>
           <span id="nav-name"></span>
         </button>
@@ -98,6 +101,23 @@
             <button id="change-dir" type="button" data-t="change"></button>
             <button id="open-dir" type="button" data-t="open"></button>
             <span id="dir-error" class="note error" role="alert"></span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <h2>Claude</h2>
+            <p data-t="claudeHint"></p>
+          </div>
+          <form id="claude-form" class="control">
+            <input id="claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+            <button id="claude-connect" type="submit" class="primary"></button>
+            <button id="claude-get-key" type="button" data-t="claudeGetKey"></button>
+            <span id="claude-error" class="note error" role="alert"></span>
+          </form>
+          <div id="claude-connected" class="control">
+            <span id="claude-status" class="path" role="status"></span>
+            <button id="claude-disconnect" type="button" data-t="claudeDisconnect"></button>
           </div>
         </div>
 

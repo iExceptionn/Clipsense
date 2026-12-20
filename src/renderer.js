@@ -10,6 +10,7 @@ const SCAN_MS = 2400;
 
 let state;
 let update = { state: 'idle' };
+let connecting = false;
 
 function t(key, values = {}) {
   return window.STRINGS[state.language][key].replace(/\{(\w+)\}/g, (_match, name) => values[name]);
@@ -30,7 +31,19 @@ function renderState() {
   $('nav-theme').setAttribute('aria-label', themeAction);
   $('video-dir').textContent = state.videoDir;
   $('version').textContent = t('version', { version: state.version });
+  renderClaude();
   renderUpdate();
+}
+
+function renderClaude() {
+  const { connected } = state.claude;
+  $('claude-form').hidden = connected;
+  $('claude-connected').hidden = !connected;
+  $('claude-status').textContent = connected ? t('claudeConnected', state.claude) : '';
+  $('claude-key').setAttribute('aria-label', t('claudeKeyLabel'));
+  $('claude-key').disabled = connecting;
+  $('claude-connect').disabled = connecting;
+  $('claude-connect').textContent = t(connecting ? 'claudeConnecting' : 'claudeConnect');
 }
 
 function renderUpdate() {
@@ -46,13 +59,16 @@ function renderUpdate() {
 function showPage(page) {
   $('home').hidden = page !== 'home';
   $('profile').hidden = page !== 'profile';
+  for (const name of ['home', 'profile']) {
+    if (name === page) $(`nav-${name}`).setAttribute('aria-current', 'page');
+    else $(`nav-${name}`).removeAttribute('aria-current');
+  }
   if (page === 'profile') {
-    $('nav-profile').setAttribute('aria-current', 'page');
     $('name').value = state.name;
     $('name-saved').textContent = '';
     $('dir-error').textContent = '';
-  } else {
-    $('nav-profile').removeAttribute('aria-current');
+    $('claude-key').value = '';
+    $('claude-error').textContent = '';
   }
 }
 
@@ -165,6 +181,7 @@ $('language').onchange = async () => {
   state = await api.saveProfile({ language: $('language').value });
   $('name-saved').textContent = '';
   $('dir-error').textContent = '';
+  $('claude-error').textContent = '';
   renderState();
 };
 
@@ -184,6 +201,25 @@ async function folderAction(action) {
 $('change-dir').onclick = () => folderAction(api.chooseVideoDir);
 $('open-dir').onclick = () => folderAction(api.openVideoDir);
 
+$('claude-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (connecting) return;
+  connecting = true;
+  $('claude-error').textContent = '';
+  renderClaude();
+  const result = await api.connectClaude($('claude-key').value);
+  connecting = false;
+  state = result.state;
+  if (!result.error) $('claude-key').value = '';
+  $('claude-error').textContent = result.error ? t(result.error) : '';
+  renderState();
+};
+$('claude-get-key').onclick = () => api.openClaudeKeys();
+$('claude-disconnect').onclick = async () => {
+  state = await api.disconnectClaude();
+  renderState();
+};
+
 // ---------- Start ----------
 
 async function start() {
@@ -195,5 +231,6 @@ async function start() {
   await greet();
   $('splash').hidden = true;
   $('app').hidden = false;
+  showPage('home');
 }
 start();
