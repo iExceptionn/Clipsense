@@ -46,6 +46,10 @@ function commentPeaks(comments, duration) {
   return topPeaks([...windows.values()], 15, PEAKS);
 }
 
+// Alleen streams van Twitch hebben deze gegevens.
+const clipLine = ({ start, end, views, title }) => `${round(start)}-${round(end)}: ${views} views, ${JSON.stringify(title)}`;
+const chatLine = ({ factor, messages }) => `${factor.toFixed(1)}x busier than usual, often said: ${messages.slice(0, 8).map(({ text, count }) => `${JSON.stringify(text)}${count > 1 ? ` ${count}x` : ''}`).join(', ')}`;
+
 // Plotseling harder dan de minuut eromheen: lachen, schreeuwen, juichen.
 function loudPeaks(levels) {
   const size = 3 * WAVE_RATE;
@@ -160,6 +164,7 @@ const JUDGE_SCHEMA = listOf({
 
 function findPrompt(info, loud, { duration, range, language, taste, count }) {
   const transcript = transcriptLines(info.transcript);
+  const { viewerClips = [], chatPeaks = [] } = info;
   const top = [...info.comments].sort((a, b) => b.likes - a.likes).slice(0, 20);
   return `You pick the moments of a long video that work best as short clips on TikTok, YouTube Shorts and Instagram Reels.
 
@@ -167,7 +172,7 @@ Choose at most ${count} clips, best first. Fewer is fine: leave out moments that
 - Every clip lasts between ${range[0]} and ${range[1]} seconds and lies between 0 and ${Math.floor(duration)} seconds. Clips do not overlap.
 - A viewer who never saw the video must understand the clip. Start just before the setup, with a first sentence that grabs attention, and end right after the payoff. Never cut through a sentence.
 - Weigh the evidence of real viewers most: parts that were replayed a lot and moments that comments point to. A replay peak often lies just after the setup, so look at what leads up to it. Ignore a replay peak at the very start of the video; that is simply where everyone begins.
-- Then weigh content: humour, surprise, conflict, strong emotion, a bold claim, a clear payoff. Skip intros, sponsor messages and goodbyes.
+${viewerClips.length ? '- This is a past livestream. Clips that viewers cut themselves are the strongest evidence of all, above all those with many views. Viewers often cut roughly, so choose your own start and end around them, and treat overlapping viewer clips as one moment.\n' : ''}${chatPeaks.length ? '- When something happens, the chat gets busy a few seconds later, so the moment itself lies just before a chat peak. Laughter and surprise in chat count. Ignore peaks that are only greetings, gifted subscriptions, raids, giveaways or polls.\n' : ''}- Then weigh content: humour, surprise, conflict, strong emotion, a bold claim, a clear payoff. Skip intros, sponsor messages and goodbyes.
 ${transcript ? '' : '- There is no transcript. Base titles and reasons only on the signals below and do not invent what happens.\n'}- Write title and reason in ${languageName(language)}. Mention evidence only if it is listed below.
 ${taste}
 ${SAFETY}
@@ -177,6 +182,8 @@ Title: ${info.title}
 Channel: ${info.channel}
 Views: ${info.views ?? 'unknown'}, likes: ${info.likes ?? 'unknown'}, comments: ${info.commentCount ?? 'unknown'}
 ${section('Most replayed parts (1 = most replayed)', replayPeaks(info.heatmap, duration).map(({ time, value }) => `${round(time)}: ${value.toFixed(2)}`))
+}${section('Clips cut by viewers', [...viewerClips].sort((a, b) => b.views - a.views).slice(0, 40).map(clipLine))
+}${section('Chat peaks', [...chatPeaks].sort((a, b) => a.time - b.time).map((peak) => `${peak.time}: ${chatLine(peak)}`))
 }${section('Moments mentioned in comments', commentPeaks(info.comments, duration).map(({ time, mentions, examples }) => `${time}: ${mentions}x, e.g. ${examples.map(({ text, likes }) => `${JSON.stringify(text)} (${likes} likes)`).join('; ')}`))
 }${section('Sudden loud moments', loud.map(({ time }) => String(round(time))))
 }${section('Chapters', info.chapters.map(({ start, title }) => `${round(start)}: ${title}`))
@@ -209,6 +216,8 @@ Video title: ${info?.title ?? 'unknown'}`)];
     const signals = [
       ...near(replays).map(({ time, value }) => `replayed a lot at ${round(time)} (${value.toFixed(2)} of 1)`),
       ...near(mentions).map(({ time, mentions: times, examples }) => `${times} comments point to ${time}, e.g. ${JSON.stringify(examples[0].text)}`),
+      ...(info?.viewerClips ?? []).filter((clip) => clip.start < end && clip.end > start).slice(0, 5).map((clip) => `clipped by a viewer, ${clipLine(clip)}`),
+      ...near(info?.chatPeaks ?? []).map((peak) => `chat at ${peak.time}: ${chatLine(peak)}`),
       ...near(loud).map(({ time }) => `suddenly loud at ${round(time)}`),
     ];
     content.push(text(`\n# Candidate ${i + 1}: ${start.toFixed(1)} to ${end.toFixed(1)}
@@ -272,7 +281,7 @@ function cleanJudged(clips, candidates, { duration, range, size, ratio }) {
 
 // ---------- Het zoeken zelf ----------
 
-const hasViewerSignals = (info) => Boolean(info && (info.transcript.length || info.heatmap.length || info.comments.length));
+const hasViewerSignals = (info) => Boolean(info && [info.transcript, info.heatmap, info.comments, info.viewerClips, info.chatPeaks].some((list) => list?.length));
 
 // Geeft de clips terug, plus een foutcode als de tweede ronde niet lukte en de eerste telt.
 async function search(ask, info, levels, options) {

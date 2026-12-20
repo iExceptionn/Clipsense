@@ -4,6 +4,7 @@ const path = require('node:path');
 const jobs = require('./jobs');
 const library = require('./library');
 const taste = require('./taste');
+const twitch = require('./twitch');
 const youtube = require('./youtube');
 
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'm4v'];
@@ -14,8 +15,8 @@ const exported = new Set();
 function addLinks(text, options) {
   const words = String(text ?? '').split(/[\s,]+/).filter(Boolean).slice(0, 50);
   if (!words.length) return { error: 'clipNoLink', ids: [] };
-  const sources = words.map(youtube.parseLink);
-  if (sources.includes(null)) return { error: words.some(youtube.isTwitch) ? 'clipTwitch' : 'clipBadLink', ids: [] };
+  const sources = words.map((word) => youtube.parseLink(word) ?? twitch.parseLink(word));
+  if (sources.includes(null)) return { error: words.some((word, i) => !sources[i] && twitch.isTwitch(word)) ? 'clipTwitch' : 'clipBadLink', ids: [] };
   const unique = new Map(sources.map((source) => [source.videoId, source]));
   const ids = [...unique.values()].map((source) => {
     const known = library.all().find((project) => project.source.videoId === source.videoId);

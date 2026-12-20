@@ -11,10 +11,13 @@ const media = require('./media');
 const moments = require('./moments');
 const taste = require('./taste');
 const tools = require('./tools');
+const twitch = require('./twitch');
 const youtube = require('./youtube');
 
+const SITES = { youtube, twitch };
+
 // Deel van de totale voortgang waarop elke stap begint en eindigt, naar hoe lang hij meestal duurt.
-const STEP_RANGE = { tools: [0, 5], info: [5, 15], download: [15, 70], listen: [70, 78], moments: [78, 88], look: [88, 92], judge: [92, 100] };
+const STEP_RANGE = { tools: [0, 5], info: [5, 15], clips: [5, 15], download: [15, 70], chat: [70, 74], listen: [74, 78], moments: [78, 88], look: [88, 92], judge: [92, 100] };
 
 let notify = () => {};
 const queue = [];
@@ -108,13 +111,44 @@ async function getTools(project, signal) {
   const options = { signal, onPercent: (percent) => progress('tools', percent) };
   try {
     return {
-      ...(project.source.type === 'youtube' && { ytDlp: await tools.ytDlp(options) }),
+      ...(SITES[project.source.type] && { ytDlp: await tools.ytDlp(options) }),
       ...await tools.ffmpeg(options),
     };
   } catch (error) {
     console.error('Hulpprogramma ophalen mislukt:', error.message);
     throw signal.aborted ? error : fail('clipToolsFailed');
   }
+}
+
+// Een stream is al snel 10 GB. Na het downloaden staat hij kort twee keer op de schijf.
+function checkSpace(dir, size) {
+  if (!size) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const { bavail, bsize } = fs.statfsSync(dir);
+  if (bavail * bsize < size * 2) throw fail('clipDiskFull');
+}
+
+function startChat(site, source, info, signal) {
+  const controller = new AbortController();
+  let percent = 0;
+  let waiting = false;
+  const result = site.readChat(source, info.duration, {
+    signal: AbortSignal.any([signal, controller.signal]),
+    onPercent: (value) => {
+      percent = value;
+      if (waiting) progress('chat', percent);
+    },
+  });
+  // Mislukt het downloaden eerst, dan wacht niemand meer op de chat.
+  result.catch(() => {});
+  return {
+    stop: () => controller.abort(),
+    finish: () => {
+      waiting = true;
+      progress('chat', percent);
+      return result;
+    },
+  };
 }
 
 // Wat bij een eerdere poging al gelukt is, wordt overgeslagen.
@@ -124,9 +158,10 @@ async function processProject(project, signal) {
   const programs = await getTools(project, signal);
 
   let info = library.readJson(library.dataFile(id, 'info.json'));
-  if (!info && source.type === 'youtube') {
-    progress('info');
-    info = await youtube.readInfo(programs.ytDlp, source.url, path.dirname(library.dataFile(id, 'x')), { signal });
+  const site = SITES[source.type];
+  if (!info && site) {
+    progress(source.type === 'twitch' ? 'clips' : 'info');
+    info = await site.readInfo(programs.ytDlp, source, path.dirname(library.dataFile(id, 'x')), { signal });
     if (info.live) throw fail('clipLive');
     library.writeJson(library.dataFile(id, 'info.json'), info);
     Object.assign(project, { title: info.title, channel: info.channel, duration: info.duration });
@@ -134,13 +169,24 @@ async function processProject(project, signal) {
     changed(id);
   }
 
-  if (!library.hasVideo(project)) {
-    if (source.type === 'file') throw fail('clipFileMissing');
-    progress('download', 0);
-    project.videoFile = await youtube.downloadVideo(programs.ytDlp, path.dirname(programs.ffmpeg), source.url, project.mediaDir, {
-      signal, onPercent: (percent) => progress('download', percent),
-    });
-    library.save(project);
+  // De chat van Twitch inlezen duurt minuten en loopt daarom gelijk op met het downloaden.
+  const chat = site?.readChat && !info.chat ? startChat(site, source, info, signal) : null;
+  try {
+    if (!library.hasVideo(project)) {
+      if (source.type === 'file') throw fail('clipFileMissing');
+      progress('download', 0);
+      checkSpace(project.mediaDir, info.size);
+      project.videoFile = await site.downloadVideo(programs.ytDlp, path.dirname(programs.ffmpeg), source.url, project.mediaDir, {
+        signal, onPercent: (percent) => progress('download', percent),
+      });
+      library.save(project);
+    }
+    if (chat) {
+      Object.assign(info, await chat.finish());
+      library.writeJson(library.dataFile(id, 'info.json'), info);
+    }
+  } finally {
+    chat?.stop();
   }
 
   progress('listen');

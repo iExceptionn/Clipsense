@@ -150,12 +150,14 @@ const list = () => [...projects.values()].sort((a, b) => b.openedAt - a.openedAt
 
 function details(id) {
   const project = get(id);
+  const info = readJson(dataFile(id, 'info.json'));
   return {
     ...summary(project),
     format: project.format, mode: project.mode, clips: project.clips,
     video: url(project.videoFile),
     waveform: readJson(dataFile(id, 'waveform.json')),
-    heatmap: readJson(dataFile(id, 'info.json'))?.heatmap ?? [],
+    // De lijn op de tijdbalk: kijkpieken van YouTube of de drukte in de chat van Twitch.
+    heatmap: info?.chat ?? info?.heatmap ?? [],
   };
 }
 

@@ -1,7 +1,7 @@
 // Het tabblad Clipper: videolijst, nieuwe video, voortgang en editor.
 const clipperPage = (() => {
   const clipper = api.clipper;
-  const STEPS = { youtube: ['tools', 'info', 'download', 'listen', 'moments'], file: ['tools', 'listen', 'moments'] };
+  const STEPS = { youtube: ['tools', 'info', 'download', 'listen', 'moments'], twitch: ['tools', 'clips', 'download', 'chat', 'listen', 'moments'], file: ['tools', 'listen', 'moments'] };
   const THOROUGH_STEPS = ['look', 'judge'];
   const SAVE_DELAY_MS = 400;
   const MAX_UNDO = 100;

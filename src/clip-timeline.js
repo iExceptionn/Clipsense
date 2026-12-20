@@ -64,7 +64,7 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
     }
     context.globalAlpha = 1;
     drawWave(area, 0, data.duration, data.clips);
-    // De kijklijn van YouTube: hoe hoger, hoe vaker dit stuk opnieuw is bekeken.
+    // Hoe hoger, hoe vaker dit stuk opnieuw is bekeken (YouTube) of hoe drukker de chat was (Twitch).
     if (data.heatmap.length) {
       context.beginPath();
       for (const { start, end, value } of data.heatmap) context.lineTo(x((start + end) / 2), height - 2 - value * (height - 4));

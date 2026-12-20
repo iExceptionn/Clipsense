@@ -2,6 +2,23 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.7.0',
+    date: '2026-12-20',
+    title: { en: 'Now with Twitch', nl: 'Nu ook Twitch' },
+    changes: {
+      en: [
+        'Paste the link to a past Twitch stream and Claude finds the best moments.',
+        'It uses the clips viewers made themselves and the moments when the chat got busy.',
+        'The line on the timeline shows how busy the chat was.',
+      ],
+      nl: [
+        'Plak de link naar een afgelopen stream op Twitch en Claude zoekt de beste momenten.',
+        'Daarvoor gebruikt hij de clips die kijkers zelf maakten en de momenten waarop de chat druk werd.',
+        'De lijn op de tijdbalk laat zien hoe druk de chat was.',
+      ],
+    },
+  },
+  {
     version: '0.6.2',
     date: '2026-12-20',
     title: { en: 'Connect ChatGPT', nl: 'Koppel ChatGPT' },
