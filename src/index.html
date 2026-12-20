@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
@@ -7,14 +7,92 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>Clipsense</h1>
-    <p>Versie <span id="version">…</span></p>
-  </main>
-  <footer>
-    <span id="status" role="status"></span>
-    <button id="action" type="button" hidden></button>
-  </footer>
+  <section id="splash">
+    <div id="loading">
+      <div id="wave" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="loading-text"></div>
+      <div class="loading-row">
+        <span id="loading-text" role="status"></span>
+        <span id="percent">0%</span>
+      </div>
+      <button id="skip" type="button" class="quiet" data-t="skip" hidden></button>
+    </div>
+    <h1 id="greeting" hidden></h1>
+  </section>
+
+  <div id="app" hidden>
+    <nav>
+      <button id="nav-home" type="button" class="brand">Clipsense</button>
+      <div class="nav-right">
+        <button id="nav-update" type="button" class="primary" data-t="updateNow" hidden></button>
+        <button id="nav-profile" type="button" class="user">
+          <span id="avatar" aria-hidden="true"></span>
+          <span id="nav-name"></span>
+        </button>
+      </div>
+    </nav>
+
+    <main id="home">
+      <div class="empty">
+        <h1 data-t="homeTitle"></h1>
+        <p data-t="homeText"></p>
+      </div>
+    </main>
+
+    <main id="profile" hidden>
+      <div class="page">
+        <button id="back" type="button" class="quiet" data-t="back"></button>
+        <h1 data-t="profile"></h1>
+
+        <form id="name-form" class="setting">
+          <div>
+            <label for="name" data-t="nameLabel"></label>
+            <p id="name-hint" data-t="nameHint"></p>
+          </div>
+          <div class="control">
+            <input id="name" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="name-hint">
+            <button type="submit" data-t="save"></button>
+            <span id="name-saved" class="note" role="status"></span>
+          </div>
+        </form>
+
+        <div class="setting">
+          <label for="language" data-t="languageLabel"></label>
+          <div class="control">
+            <select id="language">
+              <option value="en">English</option>
+              <option value="nl">Nederlands</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <h2 data-t="folderLabel"></h2>
+            <p data-t="folderHint"></p>
+          </div>
+          <div class="control">
+            <span id="video-dir" class="path"></span>
+            <button id="change-dir" type="button" data-t="change"></button>
+            <button id="open-dir" type="button" data-t="open"></button>
+            <span id="dir-error" class="note error" role="alert"></span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <h2 data-t="updatesLabel"></h2>
+            <p id="version"></p>
+          </div>
+          <div class="control">
+            <button id="check" type="button"></button>
+            <span id="update-status" class="note" role="status"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="strings.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

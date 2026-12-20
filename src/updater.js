@@ -2,6 +2,7 @@ const { app } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const path = require('node:path');
+const settings = require('./settings');
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
@@ -36,8 +37,13 @@ function start(onStatus) {
     version = info.version;
     setStatus({ state: 'downloading', version, percent: 0 });
   });
-  autoUpdater.on('download-progress', (p) =>
-    setStatus({ state: 'downloading', version, percent: Math.round(p.percent) }));
+  // Mislukt een gedeeltelijke download, dan begint electron-updater opnieuw met het hele bestand.
+  // Laat de balk dan niet teruglopen, en toon 100% pas als de update echt klaarstaat.
+  autoUpdater.on('download-progress', (p) => setStatus({
+    state: 'downloading',
+    version,
+    percent: Math.max(status.percent ?? 0, Math.min(99, Math.round(p.percent))),
+  }));
   autoUpdater.on('update-downloaded', (info) =>
     setStatus({ state: 'ready', version: info.version }));
   autoUpdater.on('error', (error) => {
@@ -64,4 +70,13 @@ function install() {
   autoUpdater.quitAndInstall(true, true);
 }
 
-module.exports = { start, check, install, getStatus: () => status };
+// Voor het laadscherm: installeert elke versie hooguit één keer vanzelf. Mislukt dat,
+// dan start de app gewoon door en blijft de knop beschikbaar.
+function autoInstall() {
+  if (status.state !== 'ready' || settings.get().lastAutoInstall === status.version) return false;
+  settings.update({ lastAutoInstall: status.version });
+  install();
+  return true;
+}
+
+module.exports = { start, check, install, autoInstall, getStatus: () => status };

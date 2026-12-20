@@ -3,5 +3,6 @@ dist/
 *.log
 .env
 
-# Overschrijft een eventuele algemene gitignore die HTML negeert.
+# Overschrijft een algemene gitignore die HTML en build/ negeert.
 !*.html
+!build/

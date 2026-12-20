@@ -21,4 +21,4 @@ Commit eerst je wijzigingen en voer dan uit:
 npm run release:patch
 ```
 
-Gebruik `release:minor` voor grotere updates. GitHub Actions bouwt de installer en publiceert de release. Geïnstalleerde apps vinden de update bij het opstarten, en daarna elke vier uur.
+Gebruik `release:minor` voor grotere updates. GitHub Actions bouwt de installer en publiceert de release. Geïnstalleerde apps installeren de update bij het opstarten. Draait de app al, dan zoekt hij elke vier uur en verschijnt er een updateknop.

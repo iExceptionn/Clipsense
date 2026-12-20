@@ -21,8 +21,11 @@ module.exports = {
   directories: { output: 'dist' },
   win: { target: [{ target: 'nsis', arch: ['x64'] }] },
   nsis: {
-    oneClick: true,
+    oneClick: false,
     perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    installerLanguages: ['en_US', 'nl_NL'],
+    displayLanguageSelector: true,
     // Vaste naam, zodat /releases/latest/download/Clipsense-Setup.exe blijft werken.
     artifactName: 'Clipsense-Setup.${ext}',
   },
