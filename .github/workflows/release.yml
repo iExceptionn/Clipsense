@@ -14,7 +14,7 @@ jobs:
       run:
         shell: bash
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -24,8 +24,14 @@ jobs:
       - name: Controleer of tag en package.json overeenkomen
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
-      - name: Bouw installer en upload naar conceptrelease
-        run: npx electron-builder --config electron-builder.config.js --win --publish always
-      # Pas zichtbaar maken als alle bestanden er staan, zodat apps nooit een halve release zien.
+      - name: Bouw installer
+        run: npm run build
+      # Eén stap voor alle bestanden: gh maakt de release pas zichtbaar als alles is geüpload,
+      # en faalt als er een bestand ontbreekt.
       - name: Publiceer release
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          dist/Clipsense-Setup.exe
+          dist/Clipsense-Setup.exe.blockmap
+          dist/latest.yml
+          --verify-tag --latest --generate-notes

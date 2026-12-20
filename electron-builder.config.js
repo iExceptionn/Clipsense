@@ -8,7 +8,7 @@ function publishTarget() {
   }
   if (process.env.GITHUB_REPOSITORY) {
     const [owner, repo] = process.env.GITHUB_REPOSITORY.split('/');
-    return { provider: 'github', owner, repo, releaseType: 'draft' };
+    return { provider: 'github', owner, repo };
   }
   return null;
 }
