@@ -7,6 +7,7 @@ const BAR_COUNT = 96;
 // De stukken op het startscherm die de afspeellijn als beste momenten markeert.
 const HITS = [[17, 29], [58, 76]];
 const SCAN_MS = 2400;
+const TONES = ['coral', 'teal', 'sky', 'pink', 'lime'];
 const PAGES = ['home', 'clipper', 'profile'];
 
 let state;
@@ -26,6 +27,9 @@ function renderState() {
   $('nav-name').textContent = state.name || t('profile');
   $('avatar').textContent = [...state.name][0]?.toUpperCase() ?? '';
   $('avatar').hidden = !state.name;
+  $('avatar-big').textContent = $('avatar').textContent;
+  $('avatar-big').hidden = !state.name;
+  $('profile-name').textContent = state.name || t('profile');
   $('language').value = state.language;
   for (const input of document.querySelectorAll('[name=theme]')) input.checked = input.value === state.theme;
   const themeAction = t(state.theme === 'dark' ? 'toLight' : 'toDark');
@@ -68,13 +72,16 @@ function renderChanges() {
   const [latest, ...earlier] = CHANGELOG;
   const top = parts(latest);
   $('latest').replaceChildren(top.meta, top.title, top.list);
-  $('earlier').replaceChildren(...earlier.map((entry) => {
+  $('earlier').replaceChildren(...earlier.map((entry, i) => {
     const { meta, title, list } = parts(entry);
     const box = element('details');
     const summary = element('summary');
     const more = element('span', 'more', t('readMore'));
     box.ontoggle = () => { more.textContent = t(box.open ? 'readLess' : 'readMore'); };
-    summary.append(title, meta, more);
+    const badge = element('span', 'badge', entry.version.split('.').slice(0, 2).join('.'));
+    badge.setAttribute('aria-hidden', 'true');
+    badge.style.setProperty('--tone', `var(--${TONES[i % TONES.length]})`);
+    summary.append(badge, title, meta, more);
     box.append(summary, list);
     return box;
   }));
@@ -151,9 +158,10 @@ const BAR_HEIGHTS = Array.from({ length: BAR_COUNT }, (_item, i) => {
   return isHit(i) ? 0.55 + 0.45 * noise : 0.1 + 0.4 * noise;
 });
 
-const bars = BAR_HEIGHTS.map((height) => {
+const bars = BAR_HEIGHTS.map((height, i) => {
   const bar = document.createElement('span');
   bar.style.height = `${Math.round(100 * height)}%`;
+  bar.style.setProperty('--tone', toneAt(i / (BAR_COUNT - 1)));
   $('wave').append(bar);
   return bar;
 });

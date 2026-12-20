@@ -137,6 +137,7 @@
       <section id="clip-progress" hidden>
         <h1 class="display"></h1>
         <p id="progress-text" role="status"></p>
+        <i id="progress-meter" class="meter"><i></i></i>
         <ol id="progress-steps"></ol>
         <div class="row">
           <button id="progress-retry" type="button" class="primary" data-t="clipRetry"></button>
@@ -192,7 +193,7 @@
           <div id="inspector">
             <label><span data-t="clipTitleLabel"></span><input id="clip-title" type="text" maxlength="120" autocomplete="off"></label>
             <p id="clip-reason" class="note"></p>
-            <p id="clip-score" class="note"></p>
+            <dl id="clip-score"></dl>
             <div class="pair">
               <label><span data-t="clipStart"></span><input id="clip-start" type="text" autocomplete="off" spellcheck="false"></label>
               <label><span data-t="clipEnd"></span><input id="clip-end" type="text" autocomplete="off" spellcheck="false"></label>
@@ -233,8 +234,14 @@
     </main>
 
     <main id="profile" hidden>
+      <header class="profile-head">
+        <span id="avatar-big" aria-hidden="true"></span>
+        <div>
+          <h1 class="display" id="profile-name"></h1>
+          <p id="version"></p>
+        </div>
+      </header>
       <div class="page">
-        <h1 class="display" data-t="profile"></h1>
 
         <form id="name-form" class="setting">
           <div>
@@ -325,7 +332,6 @@
         <div class="setting">
           <div>
             <h2 data-t="updatesLabel"></h2>
-            <p id="version"></p>
           </div>
           <div class="control">
             <button id="check" type="button"></button>

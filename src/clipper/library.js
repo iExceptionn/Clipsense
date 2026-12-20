@@ -89,6 +89,7 @@ function cleanClip(clip, duration) {
     focus: number(clip.focus, 0, 1, 0.5),
     text: text(clip.text, 160),
     textPosition: TEXT_POSITIONS.includes(clip.textPosition) ? clip.textPosition : 'top',
+    color: Number.isInteger(clip.color) && clip.color >= 0 && clip.color < 6 ? clip.color : null,
     score: clip.score ? { hook: number(clip.score.hook, 1, 10, 1), payoff: number(clip.score.payoff, 1, 10, 1), clear: number(clip.score.clear, 1, 10, 1) } : null,
   };
 }

@@ -9,8 +9,8 @@ const updater = require('./updater');
 
 // Gelijk aan --bg en --text in style.css.
 const WINDOW_COLORS = {
-  dark: { background: '#101216', symbols: '#f3f4f7' },
-  light: { background: '#f6f7f9', symbols: '#14161b' },
+  dark: { background: '#0e1017', symbols: '#f3f4fa' },
+  light: { background: '#f4f5fa', symbols: '#14161f' },
 };
 // Gelijk aan de hoogte van de navigatiebalk in style.css.
 const TITLE_BAR_HEIGHT = 60;

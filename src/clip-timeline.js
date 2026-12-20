@@ -1,28 +1,21 @@
+// Elke clip heeft een eigen kleur, in de lijst en op de tijdbalk. Gelijk aan de tinten in style.css.
+const CLIP_COLORS = ['#ffc83d', '#ff7a66', '#2ed3bd', '#8ba3ff', '#ff85ba', '#b5e04a'];
+
 // De tijdbalk van de editor: een uitvergroot stuk waarin je de clip verschuift of langer en
 // korter maakt, met daaronder de hele video.
 function createClipTimeline({ overview, detail, track, range, handles, onSeek, onSelect, onEditStart, onEdit }) {
   const WAVE_RATE = 10; // Gelijk aan WAVE_RATE in clipper/media.js.
   const MIN_CLIP = 1;
+  // De tijdbalk is in beide thema's donker, zodat de kleuren van de clips opvallen.
+  const QUIET = '#565d7c';
+  const LINE = '#ffffff';
   let data = { duration: 1, waveform: [], heatmap: [], clips: [], selected: null };
   let view = { from: 0, to: 1 };
   let time = 0;
-  let colors = null;
   let dragged = false;
 
   const selected = () => data.clips.find((clip) => clip.id === data.selected);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const darkMode = matchMedia('(prefers-color-scheme: dark)');
-
-  function readColors() {
-    const style = getComputedStyle(document.documentElement);
-    // Canvas kent light-dark() niet, dus kies hier zelf de juiste helft.
-    const read = (name) => {
-      const value = style.getPropertyValue(name).trim();
-      const pair = value.match(/^light-dark\(([^,]+),([^)]+)\)$/);
-      return pair ? pair[darkMode.matches ? 2 : 1].trim() : value;
-    };
-    colors = { bar: read('--control-line'), hit: read('--hit'), text: read('--text') };
-  }
 
   function prepare(canvas) {
     const ratio = devicePixelRatio;
@@ -38,8 +31,10 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
     return { context, width, height };
   }
 
-  // Elk balkje toont de hardste waarde uit zijn stukje tijd. Balkjes binnen een clip zijn geel.
-  function drawWave({ context, width, height }, from, to, isHit) {
+  const colorOf = (clip) => CLIP_COLORS[clip.color];
+
+  // Elk balkje toont de hardste waarde uit zijn stukje tijd, in de kleur van de clip waar het in valt.
+  function drawWave({ context, width, height }, from, to, clips) {
     const step = 4;
     const perPixel = (to - from) / width;
     for (let x = 0; x < width; x += step) {
@@ -50,7 +45,8 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
       let level = 0;
       for (let i = first; i < last; i++) level = Math.max(level, data.waveform[i] ?? 0);
       const size = Math.max(2, (level / 255) * height * 0.86);
-      context.fillStyle = isHit(start, end) ? colors.hit : colors.bar;
+      const clip = clips.find((item) => start < item.end && end > item.start);
+      context.fillStyle = clip ? colorOf(clip) : QUIET;
       context.fillRect(x, (height - size) / 2, 2.5, size);
     }
   }
@@ -63,20 +59,20 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
     const current = selected();
     for (const clip of data.clips) {
       context.globalAlpha = clip === current ? 0.4 : 0.18;
-      context.fillStyle = colors.hit;
+      context.fillStyle = colorOf(clip);
       context.fillRect(x(clip.start), 0, Math.max(3, x(clip.end) - x(clip.start)), height);
     }
     context.globalAlpha = 1;
-    drawWave(area, 0, data.duration, (start, end) => data.clips.some((clip) => start < clip.end && end > clip.start));
+    drawWave(area, 0, data.duration, data.clips);
     // De kijklijn van YouTube: hoe hoger, hoe vaker dit stuk opnieuw is bekeken.
     if (data.heatmap.length) {
       context.beginPath();
       for (const { start, end, value } of data.heatmap) context.lineTo(x((start + end) / 2), height - 2 - value * (height - 4));
-      context.strokeStyle = colors.text;
+      context.strokeStyle = LINE;
       context.lineWidth = 1.5;
       context.stroke();
     }
-    context.fillStyle = colors.text;
+    context.fillStyle = LINE;
     context.fillRect(clamp(x(time) - 1, 0, width - 2), 0, 2, height);
   }
 
@@ -86,13 +82,14 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
     if (!width) return;
     const current = selected();
     const percent = (value) => ((value - view.from) / (view.to - view.from)) * 100;
-    drawWave(area, view.from, view.to, (start, end) => current && start < current.end && end > current.start);
+    drawWave(area, view.from, view.to, current ? [current] : []);
     if (time >= view.from && time <= view.to) {
-      context.fillStyle = colors.text;
+      context.fillStyle = LINE;
       context.fillRect(clamp((percent(time) / 100) * width - 1, 0, width - 2), 0, 2, height);
     }
     range.hidden = !current;
     if (!current) return;
+    range.style.setProperty('--tone', colorOf(current));
     range.style.left = `${percent(current.start)}%`;
     range.style.width = `${percent(current.end) - percent(current.start)}%`;
     for (const side of ['start', 'end']) {
@@ -103,7 +100,6 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
   }
 
   function draw() {
-    if (!colors) readColors();
     drawOverview();
     drawDetail();
   }
@@ -220,7 +216,6 @@ function createClipTimeline({ overview, detail, track, range, handles, onSeek, o
   }, { passive: false });
 
   new ResizeObserver(draw).observe(track);
-  darkMode.addEventListener('change', () => { colors = null; draw(); });
 
   return {
     fit, zoom, change,

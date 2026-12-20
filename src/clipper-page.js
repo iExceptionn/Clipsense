@@ -95,11 +95,7 @@ const clipperPage = (() => {
     return `${formatTime(duration)}, ${clipCount === 1 ? t('clipCountOne') : t('clipCountSmall', { count: clipCount })}`;
   }
 
-  function libraryRow(item) {
-    const row = element('li');
-    const button = element('button', 'video');
-    button.type = 'button';
-    if (item.id === openId) button.setAttribute('aria-current', 'true');
+  function thumbnail(item) {
     const thumb = element('span', 'thumb');
     if (item.thumbnail) {
       const image = element('img');
@@ -107,6 +103,15 @@ const clipperPage = (() => {
       image.alt = '';
       thumb.append(image);
     }
+    return thumb;
+  }
+
+  function libraryRow(item) {
+    const row = element('li');
+    const button = element('button', 'video');
+    button.type = 'button';
+    if (item.id === openId) button.setAttribute('aria-current', 'true');
+    const thumb = thumbnail(item);
     const title = element('b', '', item.title);
     title.title = item.title;
     const info = element('span', 'info');
@@ -172,7 +177,7 @@ const clipperPage = (() => {
         button.onclick = run;
         return button;
       };
-      row.append(info);
+      row.append(thumbnail(item), info);
       if (item.status === 'queued' && item !== waiting[0]) row.append(action('queueFirst', () => clipper.moveFirst(item.id)));
       if (item.status === 'ready') row.append(action('queueOpen', () => openVideo(item.id), true));
       else if (item.status === 'error') row.append(action('clipRetry', () => clipper.retry(item.id)));
@@ -292,8 +297,19 @@ const clipperPage = (() => {
     await refreshList();
   }
 
+  // Geeft een clip zonder kleur de kleur die het minst gebruikt is.
+  function colorClips() {
+    const used = CLIP_COLORS.map((_color, i) => project.clips.filter((clip) => clip.color === i).length);
+    for (const clip of project.clips) {
+      if (clip.color !== null) continue;
+      clip.color = used.indexOf(Math.min(...used));
+      used[clip.color] += 1;
+    }
+  }
+
   function useProject(next) {
     project = next;
+    colorClips();
     if (!selected()) selectedId = project.clips[0]?.id ?? null;
     const editing = isEditing();
     if (!editing) unloadVideo();
@@ -333,6 +349,8 @@ const clipperPage = (() => {
     $('progress-retry').hidden = !failed;
     $('progress-cancel').hidden = failed;
     $('progress-steps').hidden = failed || status === 'queued';
+    $('progress-meter').hidden = failed || status === 'queued';
+    $('progress-meter').firstChild.style.width = `${progress?.total ?? 0}%`;
     const steps = [...STEPS[sourceType], ...(mode === 'thorough' ? THOROUGH_STEPS : [])];
     const now = steps.indexOf(progress?.step);
     $('progress-steps').replaceChildren(...steps.map((step, i) => {
@@ -445,13 +463,27 @@ const clipperPage = (() => {
   // Een sterk begin en een sterke clou wegen het zwaarst.
   const scoreOf = ({ score: { hook, payoff, clear } }) => Math.round((hook * 0.35 + payoff * 0.35 + clear * 0.3) * 10);
 
+  function renderGrades({ score, color }) {
+    $('clip-score').style.setProperty('--tone', CLIP_COLORS[color]);
+    $('clip-score').replaceChildren(...(score ? [['gradeHook', score.hook], ['gradePayoff', score.payoff], ['gradeClear', score.clear]] : []).map(([key, value]) => {
+      const row = element('div');
+      row.append(element('dt', '', t(key)), element('dd', '', String(value)), meter(value * 10));
+      return row;
+    }));
+  }
+
   function renderClipList() {
     const hadFocus = $('clip-list').contains(document.activeElement);
     $('clip-list').replaceChildren(...project.clips.map((clip) => {
       const button = element('button');
       button.type = 'button';
       if (clip.id === selectedId) button.setAttribute('aria-current', 'true');
-      button.append(element('b', '', clipTitle(clip)), element('small', '', `${formatTime(clip.start)}, ${Math.round(clip.end - clip.start)} sec${clip.score ? `, ${t('clipScore', { score: scoreOf(clip) })}` : ''}`));
+      button.style.setProperty('--tone', CLIP_COLORS[clip.color]);
+      const badge = element('span', 'badge', clip.score ? String(scoreOf(clip)) : '');
+      if (clip.score) badge.setAttribute('aria-label', t('clipScore', { score: scoreOf(clip) }));
+      const info = element('span', 'info');
+      info.append(element('b', '', clipTitle(clip)), element('small', '', `${formatTime(clip.start)}, ${Math.round(clip.end - clip.start)} sec`));
+      button.append(badge, info);
       button.onclick = () => selectClip(clip.id);
       const row = element('li');
       row.append(button);
@@ -479,7 +511,7 @@ const clipperPage = (() => {
       setField('clip-title', clip.title);
       $('clip-title').placeholder = clipTitle(clip);
       $('clip-reason').textContent = clip.origin === 'loud' ? t('clipLoudReason') : clip.reason;
-      $('clip-score').textContent = clip.score ? t('clipGrades', clip.score) : '';
+      renderGrades(clip);
       setField('clip-start', formatTime(clip.start, true));
       setField('clip-end', formatTime(clip.end, true));
       setField('clip-text', clip.text);
@@ -526,9 +558,10 @@ const clipperPage = (() => {
     const start = Math.max(0, Math.min(video.currentTime, project.duration - NEW_CLIP_SECONDS));
     const clip = {
       id: crypto.randomUUID(), start, end: Math.min(project.duration, start + NEW_CLIP_SECONDS),
-      title: '', reason: '', origin: 'user', fit: selected()?.fit ?? 'fill', focus: 0.5, text: '', textPosition: 'top',
+      title: '', reason: '', origin: 'user', fit: selected()?.fit ?? 'fill', focus: 0.5, text: '', textPosition: 'top', color: null,
     };
     project.clips.push(clip);
+    colorClips();
     selectedId = clip.id;
     edited();
     timeline.fit();

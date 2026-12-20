@@ -12,21 +12,36 @@
 /* Het thema komt van nativeTheme.themeSource in main.js. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f7f9, #101216);
-  --nav: light-dark(#ffffff, #1b1e26);
-  --nav-line: light-dark(#d9dde4, #313642);
-  --raised: light-dark(#ffffff, #1b1e25);
-  --hover: light-dark(#e8eaef, #23272f);
-  --line: light-dark(#dfe2e8, #262a33);
-  --control-line: light-dark(#858c9a, #666d7c);
-  --text: light-dark(#14161b, #f3f4f7);
-  --muted: light-dark(#59606e, #a2a8b6);
-  --bar: light-dark(#cdd2db, #333844);
-  --hit: light-dark(#f5ae00, #ffc83d);
+  --bg: light-dark(#f4f5fa, #0e1017);
+  --nav: light-dark(#ffffff, #151821);
+  --nav-line: light-dark(#dfe2ec, #262a38);
+  --raised: light-dark(#ffffff, #191c28);
+  --hover: light-dark(#e9ebf4, #232736);
+  --line: light-dark(#dfe2ec, #262a38);
+  --control: light-dark(#e6e8f2, #282c3d);
+  --control-line: light-dark(#828799, #666d86);
+  --text: light-dark(#14161f, #f3f4fa);
+  --muted: light-dark(#565c70, #a5abc0);
+  --bar: light-dark(#cfd3e1, #343950);
+  --hit: light-dark(#f5a800, #ffc83d);
   --accent: #ffc83d;
-  --on-accent: #1b1604;
-  --focus: light-dark(#14161b, #ffc83d);
-  --error: light-dark(#b02a1b, #ff9d8a);
+  --focus: light-dark(#14161f, #ffc83d);
+  --error: light-dark(#b3261e, #ff9d8f);
+  --picked: light-dark(#14161f, #4a5278);
+  /* Kleurtinten zijn in beide thema's gelijk; --ink is leesbaar op alle zes. */
+  --ink: #14161f;
+  --on-accent: var(--ink);
+  --yellow: #ffc83d;
+  --coral: #ff7a66;
+  --teal: #2ed3bd;
+  --sky: #8ba3ff;
+  --pink: #ff85ba;
+  --lime: #b5e04a;
+  /* Zachte gloed in de kleuren van de tijdlijn, achter de koppen van een pagina. */
+  --stage:
+    radial-gradient(48% 95% at 12% 100%, color-mix(in srgb, var(--pink) 20%, transparent), transparent),
+    radial-gradient(42% 85% at 44% 108%, color-mix(in srgb, var(--coral) 19%, transparent), transparent),
+    radial-gradient(48% 95% at 82% 100%, color-mix(in srgb, var(--teal) 17%, transparent), transparent);
   --edge: clamp(24px, 5vw, 64px);
   --foot: clamp(32px, 8vh, 92px);
   /* Schaalt mee met de hoogte, zodat titel en tijdlijn samen in het venster passen. */
@@ -45,12 +60,12 @@ h1, h2, p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button, input[type=text], input[type=password], select { min-height: 40px; border-radius: 10px; }
 button {
-  padding: 0 16px; border: 1px solid var(--control-line);
-  background: transparent; font-weight: 600; cursor: pointer; white-space: nowrap;
+  padding: 0 16px; border: 1px solid transparent;
+  background: var(--control); font-weight: 600; cursor: pointer; white-space: nowrap;
 }
-button:hover { background: var(--hover); }
+button:hover { background: color-mix(in srgb, var(--control) 86%, var(--text)); }
 button:active { transform: translateY(1px); }
-button:disabled { opacity: .5; cursor: default; background: transparent; transform: none; }
+button:disabled { opacity: .5; cursor: default; background: var(--control); transform: none; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 button.primary:hover { background: #ffd669; }
 input[type=text], input[type=password], select { padding: 0 12px; border: 1px solid var(--control-line); background: var(--raised); }
@@ -63,7 +78,7 @@ input[type=text], input[type=password], select { padding: 0 12px; border: 1px so
 }
 .timeline span { width: .55%; min-width: 2px; border-radius: 99px; background: var(--bar); }
 #wave span { transition: background-color .25s; }
-#wave span.on { background: var(--hit); }
+#wave span.on { background: var(--tone); }
 .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 20px var(--edge); }
 
 #splash { height: 100vh; display: flex; flex-direction: column; }
@@ -88,13 +103,16 @@ nav button { -webkit-app-region: no-drag; }
 .nav-right { height: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 20px 0 10px; border-right: 1px solid var(--nav-line); line-height: 28px; font-size: 17px; font-weight: 800; font-stretch: 115%; letter-spacing: -.01em; }
 .brand path { stroke-width: 2.6; stroke-linecap: round; }
-.mark-quiet { stroke: var(--control-line); }
-.mark-hit { stroke: var(--hit); }
-.icon { width: 40px; padding: 0; display: grid; place-items: center; border-color: transparent; }
+.brand path { stroke: var(--hit); }
+.brand path:first-child { stroke: var(--pink); }
+.brand path:last-child { stroke: var(--teal); }
+.icon { width: 40px; padding: 0; display: grid; place-items: center; }
+.icon:not(.primary), .tab { background: transparent; }
+.icon:not(.primary):hover, .tab:hover { background: var(--hover); }
 .icon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-color-scheme: dark) { .moon { display: none; } }
 @media (prefers-color-scheme: light) { .sun { display: none; } }
-.tab { position: relative; border-color: transparent; color: var(--muted); }
+.tab { position: relative; color: var(--muted); }
 .tab:hover, .tab[aria-current] { color: var(--text); }
 /* De gele streep ligt op de onderrand van de balk en markeert de huidige pagina. */
 .tab[aria-current]::after {
@@ -106,12 +124,12 @@ nav button { -webkit-app-region: no-drag; }
 #nav-name { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 #avatar {
   flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-  background: var(--accent); color: var(--on-accent); font-weight: 800;
+  background: var(--coral); color: var(--ink); font-weight: 800;
 }
 
 main { flex: 1; min-height: 0; overflow: auto; }
 #home { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 34vw, 460px); overflow: hidden; }
-#hero { min-height: 0; display: flex; flex-direction: column; padding-bottom: max(var(--foot), 56px); container-type: inline-size; }
+#hero { background: var(--stage); min-height: 0; display: flex; flex-direction: column; padding-bottom: max(var(--foot), 56px); container-type: inline-size; }
 #hero h1 { max-width: 13ch; font-size: min(var(--headline) * .84, 10.5cqw); }
 #hero p { margin-top: clamp(8px, 2.5vh, 20px); max-width: 46ch; font-size: clamp(15px, 2.5vh, 18px); color: var(--muted); }
 /* Wordt getekend door timeline.js, dat scroll-padding leest als marge links en rechts. */
@@ -122,21 +140,23 @@ main { flex: 1; min-height: 0; overflow: auto; }
 #changes h2 { font-size: 15px; font-weight: 700; }
 #changes h3 { margin: 0; }
 #changes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-#latest { margin: 12px 0 28px; padding: 22px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
+#latest { margin: 12px 0 28px; padding: 22px; border-radius: 16px; background: color-mix(in srgb, var(--yellow) 13%, var(--raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 38%, transparent); }
+#latest li::marker { color: var(--hit); }
 #latest .meta { font-size: 14px; font-weight: 600; }
-#latest h3 { margin: 6px 0 16px; font-size: 32px; font-weight: 800; font-stretch: 125%; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
+#latest h3 { color: light-dark(var(--ink), var(--yellow)); margin: 6px 0 16px; font-size: 32px; font-weight: 800; font-stretch: 125%; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
 #latest ul { font-weight: 500; }
 #earlier { display: grid; gap: 10px; margin-top: 12px; }
-#earlier details { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+#earlier details { border-radius: 14px; background: var(--raised); }
 #earlier summary {
-  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px;
-  padding: 12px 16px; border-radius: 12px; cursor: pointer; list-style: none;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 14px;
+  padding: 10px 16px 10px 10px; border-radius: 14px; cursor: pointer; list-style: none;
 }
 #earlier summary:hover { background: var(--hover); }
-#earlier h3 { font-size: 15px; font-weight: 700; }
-#earlier .meta { grid-row: 2; font-size: 13px; color: var(--muted); }
-#earlier .more { grid-column: 2; grid-row: 1 / 3; font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--hit); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-#earlier ul { padding: 4px 16px 16px 34px; font-size: 14px; }
+#earlier .badge { grid-row: 1 / 3; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 10px; background: var(--tone); color: var(--ink); font-weight: 800; font-stretch: 110%; }
+#earlier h3 { align-self: end; font-size: 15px; font-weight: 700; }
+#earlier .meta { grid-row: 2; grid-column: 2; align-self: start; font-size: 13px; color: var(--muted); }
+#earlier .more { grid-column: 3; grid-row: 1 / 3; font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--hit); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+#earlier ul { padding: 4px 16px 16px 92px; font-size: 14px; }
 #earlier li::marker { color: var(--hit); }
 
 /* Smal venster: de wijzigingen komen onder het startscherm, en de pagina scrolt als geheel. */
@@ -146,23 +166,28 @@ main { flex: 1; min-height: 0; overflow: auto; }
   #changes { overflow: visible; padding: 20px var(--edge) 40px; border-left: 0; border-top: 1px solid var(--line); }
 }
 
-.page { max-width: 900px; padding: 32px var(--edge) 56px; }
-.page h1 { margin-bottom: 32px; font-size: clamp(36px, 5vw, 56px); }
+.profile-head { padding: 36px var(--edge); display: flex; align-items: center; gap: 22px; background: var(--stage); border-bottom: 1px solid var(--line); }
+.profile-head h1 { font-size: clamp(34px, 4.6vw, 54px); }
+.profile-head p { color: var(--muted); font-weight: 500; }
+#avatar-big { flex: none; width: 88px; height: 88px; border-radius: 22px; display: grid; place-items: center; background: var(--coral); color: var(--ink); font-size: 46px; font-weight: 800; font-stretch: 120%; }
+.page { max-width: 1000px; padding: 24px var(--edge) 56px; display: grid; gap: 12px; }
 .setting {
   display: grid; grid-template-columns: 230px 1fr; gap: 10px 32px;
-  padding: 22px 0; border-top: 1px solid var(--line);
+  padding: 20px 22px; border-radius: 16px; background: var(--raised);
 }
 .setting label, .setting h2 { font: inherit; font-weight: 700; }
 .setting p { color: var(--muted); font-size: 14px; }
 .control { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 10px; }
 .panel { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* Invoervelden in een kaart krijgen de achtergrondkleur van de pagina, zodat ze opvallen. */
+.setting input, .setting select { background: var(--bg); }
 .control input:is([type=text], [type=password]) { flex: 1; min-width: 160px; user-select: text; }
 .path { flex: 1 1 100%; overflow-wrap: anywhere; user-select: text; }
-.segments { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--hover); }
+.segments { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--control); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .segments span { display: block; padding: 6px 18px; border-radius: 9px; color: var(--muted); font-weight: 600; }
-.segments input:checked + span { background: var(--accent); color: var(--on-accent); }
+.segments input:checked + span { background: var(--picked); color: #fff; }
 .segments input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .note { color: var(--muted); font-size: 14px; }
 .note:empty { display: none; }

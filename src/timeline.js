@@ -1,3 +1,14 @@
+// Het kleurverloop van de tijdlijn, van links naar rechts.
+const WAVE_TONES = [[255, 133, 186], [255, 122, 102], [255, 200, 61], [46, 211, 189]];
+
+// De kleur op een punt van 0 tot 1.
+function toneAt(part) {
+  const place = part * (WAVE_TONES.length - 1);
+  const index = Math.min(WAVE_TONES.length - 2, Math.floor(place));
+  const mixed = WAVE_TONES[index].map((value, i) => Math.round(value + (WAVE_TONES[index + 1][i] - value) * (place - index)));
+  return `rgb(${mixed.join(', ')})`;
+}
+
 // De bewegende tijdlijn op het startscherm. Eén canvas in plaats van losse elementen,
 // want bijna honderd elementen per beeld verplaatsen kost een hele processorkern.
 function createTimeline({ canvas, heights, isHit, scanMs }) {
@@ -6,7 +17,10 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
   const context = canvas.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const pointer = { target: 0.5, position: 0.5, inside: false, strength: 0 };
-  let colors = { bar: '#000', hit: '#000', text: '#000' };
+  // Zo zichtbaar is een balk buiten de beste momenten.
+  const QUIET = 0.3;
+  let spectrum = '#000';
+  let line = '#000';
   let width = 0;
   let height = 0;
   let edge = 0;
@@ -15,14 +29,7 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
   let idleLevel = 0;
 
   function setTheme(theme) {
-    const style = getComputedStyle(document.documentElement);
-    // Canvas kent light-dark() niet, dus kies hier zelf de juiste helft.
-    const read = (name) => {
-      const value = style.getPropertyValue(name).trim();
-      const pair = value.match(/^light-dark\(([^,]+),([^)]+)\)$/);
-      return pair ? pair[theme === 'light' ? 1 : 2].trim() : value;
-    };
-    colors = { bar: read('--bar'), hit: read('--hit'), text: read('--text') };
+    line = theme === 'light' ? '#14161f' : '#ffffff';
     if (!running) draw(0);
   }
 
@@ -34,6 +41,11 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    spectrum = context.createLinearGradient(edge, 0, Math.max(edge + 1, width - edge), 0);
+    WAVE_TONES.forEach((_tone, i) => {
+      const part = i / (WAVE_TONES.length - 1);
+      spectrum.addColorStop(part, toneAt(part));
+    });
     draw(performance.now() / 1000);
   }
 
@@ -63,9 +75,10 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
       (highlight === 1 ? full : plain).roundRect(...box);
       if (highlight > 0.01 && highlight < 1) mixed.push({ box, highlight });
     });
-    context.fillStyle = colors.bar;
+    context.fillStyle = spectrum;
+    context.globalAlpha = QUIET;
     context.fill(plain);
-    context.fillStyle = colors.hit;
+    context.globalAlpha = 1;
     context.fill(full);
     for (const { box, highlight } of mixed) {
       context.globalAlpha = highlight;
@@ -79,7 +92,7 @@ function createTimeline({ canvas, heights, isHit, scanMs }) {
     const opacity = scanning ? Math.min(1, (1 - scanned) * 12) : pointer.strength;
     if (opacity > 0.01) {
       context.globalAlpha = opacity;
-      context.fillStyle = colors.text;
+      context.fillStyle = line;
       context.fillRect(edge + (inner - 2) * (scanning ? scanned : pointer.position), 0, 2, height);
       context.globalAlpha = 1;
     }
