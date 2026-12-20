@@ -1,6 +1,25 @@
-// Nieuwste versie bovenaan. Elke release heeft hier een blokje nodig; scripts/check-changelog.js
+// Nieuwste versie bovenaan. Elke release heeft hier een blokje nodig, behalve kleine zoals 0.6.1; scripts/check-changelog.js
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
+  {
+    version: '0.6.2',
+    date: '2026-12-20',
+    title: { en: 'Connect ChatGPT', nl: 'Koppel ChatGPT' },
+    changes: {
+      en: [
+        'Sign in with your ChatGPT account on your profile. Clipsense will use it for animation videos, which come later.',
+        'See how much of your Claude limit you have used, on every page. Drag it wherever you like, or fold it away.',
+        'ChatGPT gets its own button above it, with a shortcut to your usage.',
+        'Clipsense has more colour, and every clip has its own.',
+      ],
+      nl: [
+        "Log op je profiel in met je ChatGPT-account. Clipsense gaat het gebruiken voor animatievideo's, die later komen.",
+        'Zie op elke pagina hoeveel van je Claude-limiet je hebt gebruikt. Sleep het waar je wilt, of klap het in.',
+        'ChatGPT krijgt daarboven een eigen knop, waarmee je snel bij je verbruik komt.',
+        'Clipsense heeft meer kleur, en elke clip heeft een eigen kleur.',
+      ],
+    },
+  },
   {
     version: '0.6.0',
     date: '2026-12-20',
