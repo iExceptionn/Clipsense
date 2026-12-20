@@ -2,6 +2,25 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.8.0',
+    date: '2026-12-20',
+    title: { en: 'Animations (beta)', nl: 'Animaties (beta)' },
+    changes: {
+      en: [
+        'Describe a video and Claude makes an animation of it, from cartoon characters in 3D to explainers.',
+        'Not quite right? Say what should be different. Earlier versions are kept.',
+        'Add your own logo or photo.',
+        'This is a test: making one takes 5 to 15 minutes, uses quite a lot of your Claude limit and has no sound yet.',
+      ],
+      nl: [
+        'Beschrijf een video en Claude maakt er een animatie van, van tekenfilmfiguren in 3D tot uitleg.',
+        'Nog niet goed? Zeg wat er anders moet. Eerdere versies blijven bewaard.',
+        'Voeg je eigen logo of foto toe.',
+        'Dit is een test: een video maken duurt 5 tot 15 minuten, gebruikt best veel van je Claude-limiet en heeft nog geen geluid.',
+      ],
+    },
+  },
+  {
     version: '0.7.0',
     date: '2026-12-20',
     title: { en: 'Now with Twitch', nl: 'Nu ook Twitch' },

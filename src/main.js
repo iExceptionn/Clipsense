@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const animator = require('./animator');
 const chatgpt = require('./chatgpt');
 const claude = require('./claude');
 const claudeCode = require('./claude-code');
@@ -180,12 +181,16 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('update:auto-install', () => updater.autoInstall());
 
     clipper.start(() => mainWindow);
+    animator.start(() => mainWindow);
     updater.start((status) => {
       if (mainWindow) mainWindow.webContents.send('update:status', status);
     });
     createWindow();
   });
 
-  app.on('before-quit', () => clipper.stop());
+  app.on('before-quit', () => {
+    clipper.stop();
+    animator.stop();
+  });
   app.on('window-all-closed', () => app.quit());
 }

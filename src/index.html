@@ -6,6 +6,7 @@
   <title>Clipsense</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="clipper.css">
+  <link rel="stylesheet" href="animator.css">
 </head>
 <body>
   <section id="splash">
@@ -33,6 +34,7 @@
       </span>
       <button id="nav-home" type="button" class="tab" data-t="home"></button>
       <button id="nav-clipper" type="button" class="tab">Clipper</button>
+      <button id="nav-animator" type="button" class="tab"><span data-t="animTab"></span> <span class="beta">BETA</span></button>
       </div>
       <div class="nav-right">
         <button id="nav-update" type="button" class="primary" data-t="updateNow" hidden></button>
@@ -233,6 +235,100 @@
       <p id="toast" role="alert" hidden></p>
     </main>
 
+    <main id="animator" hidden>
+      <aside id="anim-library">
+        <button id="anim-new" type="button" class="primary" data-t="animNew"></button>
+        <ul id="anim-list"></ul>
+        <p id="anim-empty" class="note" data-t="animEmpty"></p>
+      </aside>
+
+      <section id="anim-start">
+        <form id="anim-form">
+          <h1 class="display" data-t="animTitle"></h1>
+          <p class="note" data-t="animBeta"></p>
+          <div>
+            <label for="anim-request" class="legend" data-t="animRequest"></label>
+            <textarea id="anim-request" rows="4" maxlength="4000" aria-describedby="anim-form-error"></textarea>
+            <div id="anim-examples" class="row"></div>
+          </div>
+          <div class="choices">
+            <fieldset>
+              <legend data-t="clipFormat"></legend>
+              <div class="formats">
+                <label><input type="radio" name="anim-format" value="9:16" checked><span><i class="shape tall"></i><b data-t="clipTall"></b><small>TikTok, Shorts</small></span></label>
+                <label><input type="radio" name="anim-format" value="1:1"><span><i class="shape square"></i><b data-t="clipSquare"></b><small>Instagram</small></span></label>
+                <label><input type="radio" name="anim-format" value="16:9"><span><i class="shape wide"></i><b data-t="clipWide"></b><small>YouTube</small></span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend data-t="animLength"></legend>
+              <div class="segments">
+                <label><input type="radio" name="anim-length" value="5"><span>5 sec</span></label>
+                <label><input type="radio" name="anim-length" value="10" checked><span>10 sec</span></label>
+                <label><input type="radio" name="anim-length" value="20"><span>20 sec</span></label>
+              </div>
+              <div class="mode">
+                <span class="legend" data-t="animImages"></span>
+                <div class="row">
+                  <button id="anim-pick" type="button" data-t="animPick"></button>
+                  <button id="anim-clear" type="button" data-t="animClear" hidden></button>
+                </div>
+                <p id="anim-images" class="note"></p>
+              </div>
+            </fieldset>
+          </div>
+          <span id="anim-form-error" class="note error" role="alert"></span>
+          <button type="submit" class="primary big" data-t="animMake"></button>
+          <p class="note" data-t="animCost"></p>
+        </form>
+      </section>
+
+      <section id="anim-view" hidden>
+        <div id="anim-screen">
+          <video id="anim-video" controls loop playsinline></video>
+          <div id="anim-progress">
+            <p id="anim-step" class="display" role="status"></p>
+            <i class="meter"><i></i></i>
+            <p id="anim-wait" class="note" data-t="animWait"></p>
+            <button id="anim-cancel" type="button" data-t="clipCancel"></button>
+          </div>
+        </div>
+        <div id="anim-side">
+          <h1></h1>
+          <p id="anim-asked" class="note"></p>
+          <div id="anim-failed">
+            <p class="error" role="alert"></p>
+            <button type="button" data-t="clipRetry"></button>
+          </div>
+          <form id="anim-change">
+            <label for="anim-wish" class="legend" data-t="animWish"></label>
+            <textarea id="anim-wish" rows="3" maxlength="4000"></textarea>
+            <button type="submit" data-t="animChange"></button>
+          </form>
+          <div id="anim-versions">
+            <span class="legend" data-t="animVersions"></span>
+            <div class="segments"></div>
+          </div>
+          <span id="anim-error" class="note error" role="alert"></span>
+          <div class="row">
+            <button id="anim-save" type="button" class="primary" data-t="animSave"></button>
+            <button id="anim-remove" type="button" data-t="animRemove"></button>
+          </div>
+        </div>
+      </section>
+
+      <dialog id="anim-dialog" aria-labelledby="anim-dialog-title">
+        <form method="dialog">
+          <h2 id="anim-dialog-title"></h2>
+          <p data-t="animRemoveText"></p>
+          <div class="row">
+            <button value="keep" data-t="clipKeep"></button>
+            <button value="delete" class="danger" data-t="animRemove"></button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+
     <main id="profile" hidden>
       <header class="profile-head">
         <span id="avatar-big" aria-hidden="true"></span>
@@ -393,6 +489,7 @@
   <script src="floating.js"></script>
   <script src="usage-widget.js"></script>
   <script src="chatgpt-page.js"></script>
+  <script src="animator-page.js"></script>
   <script src="clipper-page.js"></script>
 </body>
 </html>

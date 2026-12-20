@@ -62,14 +62,14 @@ function disconnect() {
 }
 
 // Stelt Claude een vraag en geeft het antwoord terug in de vorm van het schema.
-async function ask({ content, schema, signal, quality }) {
+async function ask({ content, schema, signal, quality, maxTokens = 32_000 }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   if (!apiKey) throw fail('claudeNotConnected');
   let message;
   try {
     message = await createClient(apiKey, { timeout: 10 * 60_000 }).beta.messages.stream({
       model: MODEL,
-      max_tokens: 32_000,
+      max_tokens: maxTokens,
       thinking: { type: 'adaptive' },
       output_config: { effort: quality === 'quick' ? 'medium' : 'high', format: { type: 'json_schema', schema } },
       // Weigert het veiligheidsfilter onterecht, dan neemt een ander model de vraag over.

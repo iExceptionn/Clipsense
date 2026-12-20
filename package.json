@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "electron": "^45.8.2",

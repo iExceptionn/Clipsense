@@ -1,0 +1,284 @@
+// Animaties: Claude schrijft code, kijkt het resultaat na en Clipsense neemt het op als video.
+const { app, dialog, ipcMain, nativeImage, powerSaveBlocker, shell } = require('electron');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const claude = require('../claude');
+const claudeCode = require('../claude-code');
+const { readJson, trash, writeJson } = require('../clipper/library');
+const media = require('../clipper/media');
+const tools = require('../clipper/tools');
+const settings = require('../settings');
+const recorder = require('./recorder');
+const writer = require('./writer');
+
+const DURATIONS = [5, 10, 20];
+const MAX_REQUEST = 4000;
+const MAX_IMAGES = 4;
+const MAX_IMAGE_SIZE = 1600;
+// Zo vaak mag Claude code verbeteren die een fout geeft.
+const MAX_REPAIRS = 2;
+const REVIEW_FRAMES = 8;
+// Deze foutcodes hebben hier een eigen tekst; die van de Clipper gaan over zoeken.
+const ERRORS = { claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', ENOSPC: 'clipDiskFull' };
+
+const projects = new Map();
+let picked = []; // Gekozen afbeeldingen voor de volgende animatie: { name, data }
+let current = null; // { id, controller, step, percent }
+let notify = () => {};
+
+const root = () => path.join(app.getPath('userData'), 'animations');
+const file = (id, name) => path.join(root(), id, name);
+const fail = (code) => Object.assign(new Error(code), { code });
+const ask = (question) => (settings.get().claudeMode === 'apiKey' ? claude.ask : claudeCode.ask)(question);
+
+const save = (project) => writeJson(file(project.id, 'project.json'), project);
+
+function load() {
+  if (!fs.existsSync(root())) return;
+  for (const id of fs.readdirSync(root())) {
+    const project = readJson(file(id, 'project.json'));
+    if (!project) continue;
+    // Afgesloten terwijl hij bezig was.
+    if (project.status === 'working') Object.assign(project, { status: 'error', error: 'animStopped' });
+    projects.set(id, project);
+  }
+}
+
+function get(id) {
+  const project = projects.get(id);
+  if (!project) throw new Error('Onbekende animatie');
+  return project;
+}
+
+const currentVersion = (project) => project.versions.find(({ id }) => id === project.current) ?? null;
+
+function view(project) {
+  const version = currentVersion(project);
+  return {
+    id: project.id, title: project.title, format: project.format, duration: project.duration, status: project.status, error: project.error,
+    request: project.request, current: project.current,
+    versions: project.versions.map(({ id, request }) => ({ id, request })),
+    video: version && pathToFileURL(file(project.id, `${version.id}.mp4`)).href,
+    thumbnail: version && pathToFileURL(file(project.id, `${version.id}.jpg`)).href,
+    progress: current?.id === project.id ? { step: current.step, percent: current.percent } : null,
+  };
+}
+
+const list = () => [...projects.values()].sort((a, b) => b.createdAt - a.createdAt).map(view);
+const changed = () => notify({ type: 'changed' });
+
+function progress(step, percent = null) {
+  if (current.step === step && current.percent === percent) return;
+  Object.assign(current, { step, percent });
+  notify({ type: 'progress', id: current.id, progress: { step, percent } });
+}
+
+// ---------- Maken ----------
+
+async function getFrames(code, spec) {
+  const animation = await recorder.open({ ...spec, code });
+  try {
+    const frames = [];
+    const scale = 640 / Math.max(...spec.size);
+    for (let i = 0; i < REVIEW_FRAMES; i++) {
+      const time = i === 0 ? 0.4 : (spec.duration * i) / (REVIEW_FRAMES - 1) - (i === REVIEW_FRAMES - 1 ? 0.1 : 0);
+      frames.push({ time, image: await animation.frame(time, scale) });
+    }
+    return frames;
+  } finally {
+    animation.close();
+  }
+}
+
+// Geeft code terug die werkt, met beelden eruit. Claude krijgt fouten terug om ze te verbeteren.
+async function makeWorking(code, spec, wish) {
+  for (let repairs = 0; ; repairs++) {
+    try {
+      return { code, frames: await getFrames(code, spec) };
+    } catch (error) {
+      if (spec.signal.aborted || !(error instanceof recorder.AnimationError)) throw error;
+      console.error('Animatie geeft een fout:', error.message.split('\n')[0]);
+      if (repairs === MAX_REPAIRS) throw fail('animBroken');
+      code = (await writer.repair(ask, spec, wish, code, error.message)).code;
+    }
+  }
+}
+
+async function reviewed(working, spec, wish) {
+  progress('animReview');
+  try {
+    const { good, code } = await writer.review(ask, spec, wish, working.code, working.frames);
+    return good || !code.trim() ? working : await makeWorking(code, spec, wish);
+  } catch (error) {
+    if (spec.signal.aborted) throw error;
+    // Nakijken is extra: wat er al was, werkt.
+    console.error('Animatie nakijken mislukt:', error.message);
+    return working;
+  }
+}
+
+async function make(project, signal) {
+  const { id, duration, format, request } = project;
+  const imageFiles = Array.from({ length: project.images }, (_item, i) => file(id, `image-${i}.png`));
+  const spec = {
+    size: media.SIZES[format], duration, signal, imageFiles, images: imageFiles.length,
+    imageData: imageFiles.map((name) => fs.readFileSync(name)), language: settings.get().language,
+  };
+  progress('animWrite');
+  const version = currentVersion(project);
+  const earlier = project.versions.map((item) => item.request);
+  const answer = version
+    ? await writer.change(ask, spec, request, fs.readFileSync(file(id, `${version.id}.js`), 'utf8'), earlier)
+    : await writer.write(ask, spec, request);
+  const { code } = await reviewed(await makeWorking(answer.code, spec, request), spec, request);
+
+  progress('animTools');
+  const programs = await tools.ffmpeg({ signal, onPercent: (percent) => progress('animTools', percent) }).catch((error) => {
+    console.error('Hulpprogramma ophalen mislukt:', error.message);
+    throw signal.aborted ? error : fail('clipToolsFailed');
+  });
+  progress('animRecord', 0);
+  const name = randomUUID();
+  fs.writeFileSync(file(id, `${name}.js`), code);
+  const animation = await recorder.open({ ...spec, code });
+  try {
+    await recorder.record(programs, animation, duration, file(id, `${name}.mp4`), { signal, onPercent: (percent) => progress('animRecord', percent) });
+    fs.writeFileSync(file(id, `${name}.jpg`), await animation.frame(duration * 0.6, 320 / Math.max(...spec.size)));
+  } finally {
+    animation.close();
+  }
+  project.versions.push({ id: name, request });
+  project.current = name;
+  project.title = String(answer.title || project.title).slice(0, 80);
+}
+
+async function start(project) {
+  const controller = new AbortController();
+  current = { id: project.id, controller, step: null, percent: null };
+  Object.assign(project, { status: 'working', error: null });
+  save(project);
+  const awake = powerSaveBlocker.start('prevent-app-suspension');
+  try {
+    changed();
+    await make(project, controller.signal);
+    project.status = 'ready';
+    project.request = '';
+  } catch (error) {
+    project.status = 'error';
+    const known = /^(claude|clip|anim)/.test(error.code ?? '');
+    project.error = controller.signal.aborted ? 'clipCancelled' : ERRORS[error.code] ?? (known ? error.code : 'animFailed');
+    if (!controller.signal.aborted) console.error('Animatie maken mislukt:', error.message);
+  }
+  powerSaveBlocker.stop(awake);
+  current = null;
+  save(project);
+  changed();
+  notify({ type: 'done', title: project.title, error: project.error });
+}
+
+// ---------- Opdrachten van de interface ----------
+
+const cleanRequest = (value) => String(value ?? '').trim().slice(0, MAX_REQUEST);
+
+function create(value, { format, duration } = {}) {
+  const request = cleanRequest(value);
+  if (!request) return { error: 'animNoRequest' };
+  if (current) return { error: 'animBusy' };
+  const id = randomUUID();
+  const project = {
+    id, request, title: request.split('\n')[0].slice(0, 60),
+    format: format in media.SIZES ? format : '9:16', duration: DURATIONS.includes(duration) ? duration : 10,
+    images: picked.length, status: 'working', error: null, versions: [], current: null, createdAt: Date.now(),
+  };
+  fs.mkdirSync(file(id, ''), { recursive: true });
+  picked.forEach(({ data }, i) => fs.writeFileSync(file(id, `image-${i}.png`), data));
+  picked = [];
+  projects.set(id, project);
+  start(project);
+  return { error: null, id };
+}
+
+// Zonder nieuwe wens wordt de laatste, mislukte poging herhaald.
+function change(id, value) {
+  const project = get(id);
+  const request = cleanRequest(value) || project.request;
+  if (!request) return 'animNoRequest';
+  if (current) return 'animBusy';
+  project.request = request;
+  start(project);
+  return null;
+}
+
+function choose(id, versionId) {
+  const project = get(id);
+  if (current?.id === id || !project.versions.some((version) => version.id === versionId)) return;
+  Object.assign(project, { current: versionId, status: 'ready', error: null, request: '' });
+  save(project);
+  changed();
+}
+
+async function pickImages(window) {
+  const result = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PNG, JPG', extensions: ['png', 'jpg', 'jpeg'] }] });
+  if (result.canceled) return { error: null, names: picked.map(({ name }) => name) };
+  const images = result.filePaths.slice(0, MAX_IMAGES).map((name) => {
+    const image = nativeImage.createFromPath(name);
+    const { width, height } = image.getSize();
+    const tooBig = Math.max(width, height) > MAX_IMAGE_SIZE;
+    const sized = tooBig ? image.resize(width > height ? { width: MAX_IMAGE_SIZE, quality: 'best' } : { height: MAX_IMAGE_SIZE, quality: 'best' }) : image;
+    return { name: path.basename(name), data: image.isEmpty() ? null : sized.toPNG() };
+  });
+  if (images.some(({ data }) => !data)) return { error: 'animBadImage', names: picked.map(({ name }) => name) };
+  picked = images;
+  return { error: null, names: picked.map(({ name }) => name) };
+}
+
+function saveVideo(id) {
+  const project = get(id);
+  const version = currentVersion(project);
+  if (!version) return { error: 'clipExportFailed' };
+  try {
+    const dir = settings.get().videoDir;
+    fs.mkdirSync(dir, { recursive: true });
+    const target = media.freePath(dir, media.safeName(project.title, 'Clipsense'));
+    fs.copyFileSync(file(id, `${version.id}.mp4`), target);
+    shell.showItemInFolder(target);
+    return { error: null };
+  } catch (error) {
+    console.error('Animatie opslaan mislukt:', error.message);
+    return { error: error.code === 'ENOSPC' ? 'clipDiskFull' : 'clipExportFailed' };
+  }
+}
+
+async function remove(id) {
+  get(id);
+  if (current?.id === id) return 'animBusy';
+  try {
+    await trash(path.join(root(), id));
+  } catch (error) {
+    console.error('Animatie verwijderen mislukt:', error.message);
+    return 'clipDeleteFailed';
+  }
+  projects.delete(id);
+  changed();
+  return null;
+}
+
+module.exports = {
+  start(getWindow) {
+    load();
+    notify = (event) => getWindow()?.webContents.send('animator:event', event);
+    const handle = (channel, action) => ipcMain.handle(`animator:${channel}`, (_event, ...args) => action(...args));
+    handle('list', list);
+    handle('create', create);
+    handle('change', change);
+    handle('choose', choose);
+    handle('cancel', (id) => { if (current?.id === id) current.controller.abort(); });
+    handle('pick-images', () => pickImages(getWindow()));
+    handle('clear-images', () => { picked = []; });
+    handle('save', saveVideo);
+    handle('remove', remove);
+  },
+  stop: () => current?.controller.abort(),
+};

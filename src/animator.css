@@ -1,0 +1,53 @@
+/* Het tabblad Animaties. Deelt formaten, balken en videorijen met clipper.css. */
+.beta { padding: 2px 7px; border-radius: 6px; background: var(--pink); color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+#animator { display: grid; grid-template-columns: 264px minmax(0, 1fr); overflow: hidden; }
+#animator h1 { margin: 0; }
+#animator .error { color: var(--error); }
+#animator small { font-size: 13px; color: var(--muted); }
+#anim-library { min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 12px 12px; background: var(--nav); border-right: 1px solid var(--nav-line); }
+#anim-list { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+#anim-list:empty { display: none; }
+#anim-empty { padding: 0 8px; }
+#anim-list .video { padding-right: 8px; }
+#anim-list .thumb { width: 52px; aspect-ratio: 1; }
+
+#anim-start { min-height: 0; overflow: auto; padding: 24px var(--edge) 40px; display: grid; background: var(--stage); }
+#anim-form { width: 100%; max-width: 760px; margin: auto 0; display: grid; gap: 20px; }
+#anim-form > h1 { font-size: clamp(34px, 4.6vw, 60px); }
+#anim-form > .note { max-width: 64ch; }
+#anim-form > button { justify-self: start; }
+#anim-form textarea { font-size: 16px; border: 2px solid var(--control-line); }
+#animator textarea:focus { border-color: var(--hit); outline: 0; }
+#anim-examples { margin-top: 8px; }
+#anim-examples button { min-height: 32px; padding: 4px 12px; border-radius: 99px; font-size: 13px; white-space: normal; text-align: left; }
+#anim-images { margin-top: 6px; overflow-wrap: anywhere; max-width: 40ch; }
+
+#anim-view { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+#anim-screen { min-height: 0; padding: 20px; display: grid; place-items: center; background: var(--stage); }
+#anim-video { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 14px; background: #000; }
+#anim-progress { width: 100%; max-width: 460px; display: grid; gap: 18px; }
+#anim-step { font-size: clamp(26px, 3vw, 40px); font-variant-numeric: tabular-nums; }
+#anim-progress .meter { height: 14px; }
+#anim-progress .meter > i { background: linear-gradient(90deg, var(--pink), var(--coral), var(--yellow)); }
+#anim-progress button { justify-self: start; }
+#anim-side { min-height: 0; overflow: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--line); }
+#anim-side h1 { font-size: 20px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+#anim-asked { max-height: 120px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+#anim-failed, #anim-change { display: grid; gap: 10px; justify-items: start; }
+#anim-change .legend { margin: 0; }
+#anim-versions .segments { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+#anim-side .row button { flex: 1; }
+
+@media (max-width: 1100px) {
+  #animator { grid-template-columns: 216px minmax(0, 1fr); }
+  #anim-view { grid-template-columns: minmax(0, 1fr) 270px; }
+}
+@media (max-width: 860px) {
+  #animator { display: block; overflow: auto; }
+  #anim-library { border-right: 0; border-bottom: 1px solid var(--line); }
+  #anim-list { max-height: 136px; }
+  #anim-view { display: block; }
+  #anim-screen { height: 420px; }
+  #anim-screen:not(:has(> :not([hidden]))) { display: none; }
+  #anim-side { border-left: 0; overflow: visible; }
+}

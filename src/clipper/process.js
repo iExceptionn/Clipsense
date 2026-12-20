@@ -8,7 +8,8 @@ function killTree(pid) {
 
 // Start een programma en geeft de uitvoer terug als Buffer. onLine krijgt elke regel van stdout,
 // onData de ruwe stukken; in dat geval wordt niets verzameld.
-function run(file, args, { input, signal, env, cwd, onLine, onData } = {}) {
+// feed schrijft de invoer zelf, stukje voor stukje; mislukt dat, dan stopt het programma.
+function run(file, args, { input, feed, signal, env, cwd, onLine, onData } = {}) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error('Geannuleerd'));
@@ -20,6 +21,7 @@ function run(file, args, { input, signal, env, cwd, onLine, onData } = {}) {
     const output = [];
     let errors = '';
     let rest = '';
+    let feedError = null;
     child.stdout.on('data', (chunk) => {
       if (onData) onData(chunk);
       else if (onLine) {
@@ -34,12 +36,18 @@ function run(file, args, { input, signal, env, cwd, onLine, onData } = {}) {
     child.on('close', (code) => {
       signal?.removeEventListener('abort', abort);
       if (signal?.aborted) reject(new Error('Geannuleerd'));
+      else if (feedError) reject(feedError);
       else if (code === 0) resolve(Buffer.concat(output));
       else reject(Object.assign(new Error(`${file} stopte met code ${code}: ${errors}`), { stdout: Buffer.concat(output), stderr: errors }));
     });
     // Stopt het programma voordat alle invoer gelezen is, dan meldt 'close' de echte fout.
     child.stdin.on('error', () => {});
-    child.stdin.end(input);
+    if (feed) {
+      feed(child.stdin).then(() => child.stdin.end(), (error) => {
+        feedError = error;
+        abort();
+      });
+    } else child.stdin.end(input);
   });
 }
 

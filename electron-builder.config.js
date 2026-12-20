@@ -17,7 +17,8 @@ module.exports = {
   // Niet wijzigen na de eerste release: Windows herkent de app hieraan.
   appId: 'com.clipsense.app',
   productName: 'Clipsense',
-  files: ['src/**/*', 'package.json'],
+  // Van three.js is alleen het kant-en-klare bestand nodig; de rest is tientallen megabytes.
+  files: ['src/**/*', 'package.json', '!node_modules/three/{src,examples}/**', '!node_modules/three/build/three.{tsl,webgpu,webgpu.nodes}.js'],
   directories: { output: 'dist' },
   win: { target: [{ target: 'nsis', arch: ['x64'] }] },
   nsis: {

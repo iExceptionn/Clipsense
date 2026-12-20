@@ -8,7 +8,7 @@ const BAR_COUNT = 96;
 const HITS = [[17, 29], [58, 76]];
 const SCAN_MS = 2400;
 const TONES = ['coral', 'teal', 'sky', 'pink', 'lime'];
-const PAGES = ['home', 'clipper', 'profile'];
+const PAGES = ['home', 'clipper', 'animator', 'profile'];
 
 let state;
 let update = { state: 'idle' };
@@ -47,6 +47,7 @@ function renderState() {
   renderClaude();
   renderUpdate();
   clipperPage.render();
+  animatorPage.render();
   usageWidget.render();
   chatgptPage.render();
 }
@@ -146,6 +147,7 @@ function showPage(page) {
   for (const name of PAGES) $(name).hidden = page !== name;
   if (page === 'home') homeTimeline.run();
   clipperPage.setVisible(page === 'clipper');
+  animatorPage.setVisible(page === 'animator');
   for (const name of PAGES) {
     if (name === page) $(`nav-${name}`).setAttribute('aria-current', 'page');
     else $(`nav-${name}`).removeAttribute('aria-current');
@@ -250,6 +252,7 @@ async function greet() {
 
 $('nav-home').onclick = () => showPage('home');
 $('nav-clipper').onclick = () => showPage('clipper');
+$('nav-animator').onclick = () => showPage('animator');
 $('home-start').onclick = () => {
   clipperPage.showNew();
   showPage('clipper');

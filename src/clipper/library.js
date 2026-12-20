@@ -169,7 +169,7 @@ function open(id) {
 }
 
 module.exports = {
-  LENGTHS, load, get, save, create, cleanClip, edit, remove, list, details, open, hasVideo, dataFile, readJson, writeJson,
+  LENGTHS, load, get, save, create, cleanClip, edit, remove, list, details, open, hasVideo, dataFile, readJson, writeJson, trash,
   all: () => [...projects.values()],
   has: (id) => projects.has(id),
 };
