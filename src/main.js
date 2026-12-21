@@ -59,9 +59,9 @@ function createWindow() {
 }
 
 function publicState() {
-  const { name, language, theme, videoDir } = settings.get();
+  const { name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel } = settings.get();
   return {
-    name, language, theme, videoDir,
+    name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel,
     version: app.getVersion(),
     firstRun: settings.isFirstRun(),
     tasteCount: clipper.tasteCount(),
@@ -148,6 +148,10 @@ if (!app.requestSingleInstanceLock()) {
       if (theme !== undefined) applyTheme();
       return publicState();
     });
+    ipcMain.handle('ai:save', (_event, { aiHelp, claudeModel, chatgptModel }) => {
+      settings.update({ aiHelp, claudeModel, chatgptModel });
+      return publicState();
+    });
     ipcMain.handle('taste:forget', () => {
       clipper.forgetTaste();
       return publicState();
@@ -174,6 +178,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('chatgpt:sign-in', (_event, other) => signInChatgpt(other));
     ipcMain.handle('chatgpt:cancel', () => chatgpt.cancelSignIn());
     ipcMain.handle('chatgpt:sign-out', async () => ({ error: await chatgpt.signOut(), state: publicState() }));
+    ipcMain.handle('chatgpt:models', () => chatgpt.listModels());
     ipcMain.handle('chatgpt:open-usage', () => shell.openExternal(CHATGPT_USAGE_URL));
     ipcMain.handle('update:status', () => updater.getStatus());
     ipcMain.handle('update:check', () => updater.check());
@@ -182,6 +187,10 @@ if (!app.requestSingleInstanceLock()) {
 
     clipper.start(() => mainWindow);
     animator.start(() => mainWindow);
+    // UPLOAD: doet niet mee als de map weg is.
+    if (fs.existsSync(path.join(__dirname, 'upload'))) require('./upload').start(() => mainWindow);
+    // PROEF local-ai: doet niet mee als de map weg is.
+    if (fs.existsSync(path.join(__dirname, 'local-ai'))) require('./local-ai').start();
     updater.start((status) => {
       if (mainWindow) mainWindow.webContents.send('update:status', status);
     });

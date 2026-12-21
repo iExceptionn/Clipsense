@@ -28,6 +28,7 @@ const chatgptPage = (() => {
     renderState();
     const detail = result.error === 'chatgptFailed' && result.detail ? ` (${result.detail})` : '';
     $('chatgpt-error').textContent = result.error ? t(result.error) + detail : '';
+    aiSettings.refresh();
     if (result.firstTime) $('chatgpt-welcome').showModal();
   }
 
@@ -49,6 +50,7 @@ const chatgptPage = (() => {
     state.chatgpt = chatgpt;
     render();
     animatorPage.render();
+    aiSettings.render();
   });
 
   return { render };

@@ -121,7 +121,7 @@ const animatorPage = (() => {
     // Met een gekoppeld ChatGPT-abonnement maakt ChatGPT de animatie, anders Claude.
     const ai = state.chatgpt?.status === 'ready' ? 'ChatGPT' : 'Claude';
     $('anim-beta').textContent = t('animBeta', { ai });
-    $('anim-cost').textContent = t('animCost', { ai });
+    $('anim-cost').textContent = state.aiHelp === 'local' ? t('animLocal') : t('animCost', { ai });
     const item = open();
     if (!item) openId = null;
     $('anim-list').replaceChildren(...items.map(row));

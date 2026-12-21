@@ -55,7 +55,7 @@ const stills = (frames) => frames.flatMap(({ time, image }) => [text(`At ${time.
 const history = (requests) => (requests.length ? `\n\n## Earlier requests for this video, oldest first\n${requests.map((item) => `- ${item}`).join('\n')}` : '');
 
 const write = (ask, spec, wish) => ask({
-  content: [text(rules(spec) + request(wish)), ...userImages(spec)], schema: SCHEMA, signal: spec.signal, quality: 'best', maxTokens: 64_000,
+  content: [text(rules(spec) + request(wish)), ...userImages(spec)], schema: SCHEMA, signal: spec.signal, quality: spec.quality, maxTokens: 64_000,
 });
 
 const change = (ask, spec, wish, current, earlier) => ask({
@@ -63,12 +63,12 @@ const change = (ask, spec, wish, current, earlier) => ask({
     text(`${rules(spec)}${history(earlier)}${code(current)}${request(wish)}\n\nChange the current module so it does what the user now asks. Keep everything else as it is, but add a sound export when the module has none and the user did not ask for silence. Return the complete module and keep the title unless the subject changes.`),
     ...userImages(spec),
   ],
-  schema: SCHEMA, signal: spec.signal, quality: 'best', maxTokens: 64_000,
+  schema: SCHEMA, signal: spec.signal, quality: spec.quality, maxTokens: 64_000,
 });
 
 const repair = (ask, spec, wish, broken, error) => ask({
   content: [text(`${rules(spec)}${request(wish)}${code(broken)}\n\nThis module failed with the error below. Fix the cause, check the rest for similar mistakes and return the complete module.\n\n${error}`), ...userImages(spec)],
-  schema: SCHEMA, signal: spec.signal, quality: 'best', maxTokens: 64_000,
+  schema: SCHEMA, signal: spec.signal, quality: spec.quality, maxTokens: 64_000,
 });
 
 const review = (ask, spec, wish, current, frames) => ask({
@@ -76,7 +76,7 @@ const review = (ask, spec, wish, current, frames) => ask({
     text(`${rules(spec)}${request(wish)}${code(current)}\n\nBelow are frames of this module. Judge them as a demanding art director. Look for: text that is cut off, overlapping, too small or unreadable; empty or dark frames; subjects outside the frame or badly placed; shapes that do not look like what they should be; clumsy composition; a beginning that does not grab or an ending that does not land; anything the user asked for that is missing. You cannot hear the sound, so check in the code that it exists, that its hits match the moments in the frames and that it fits the mood. When it is ready to show, set good to true and leave code empty. Otherwise fix the problems and return the complete improved module.`),
     ...stills(frames),
   ],
-  schema: REVIEW_SCHEMA, signal: spec.signal, quality: 'best', maxTokens: 64_000,
+  schema: REVIEW_SCHEMA, signal: spec.signal, quality: spec.quality, maxTokens: 64_000,
 });
 
 module.exports = { write, change, repair, review };

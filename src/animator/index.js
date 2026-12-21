@@ -204,10 +204,12 @@ async function reviewed(working, spec, wish) {
 
 async function make(project, signal) {
   const { id, duration, format, request } = project;
+  const { aiHelp } = settings.get();
   const imageFiles = Array.from({ length: project.images }, (_item, i) => file(id, `image-${i}.png`));
   const spec = {
     size: media.SIZES[format], duration, signal, imageFiles, images: imageFiles.length,
     imageData: imageFiles.map((name) => fs.readFileSync(name)), language: settings.get().language,
+    quality: aiHelp === 'light' ? 'quick' : 'best',
   };
   progress('animWrite');
   const version = currentVersion(project);
@@ -215,7 +217,9 @@ async function make(project, signal) {
   const answer = version
     ? await writer.change(ask, spec, request, fs.readFileSync(file(id, `${version.id}.js`), 'utf8'), earlier)
     : await writer.write(ask, spec, request);
-  const { code, sound } = await reviewed(await makeWorking(answer.code, spec, request), spec, request);
+  const working = await makeWorking(answer.code, spec, request);
+  // Nakijken kost een extra vraag met beelden en code, dus alleen als de AI alles mag doen.
+  const { code, sound } = aiHelp === 'full' ? await reviewed(working, spec, request) : working;
 
   progress('animTools');
   const programs = await tools.ffmpeg({ signal, onPercent: (percent) => progress('animTools', percent) }).catch((error) => {
@@ -270,6 +274,7 @@ const cleanRequest = (value) => String(value ?? '').trim().slice(0, MAX_REQUEST)
 function create(value, { format, duration } = {}) {
   const request = cleanRequest(value);
   if (!request) return { error: 'animNoRequest' };
+  if (settings.get().aiHelp === 'local') return { error: 'animLocal' };
   if (current) return { error: 'animBusy' };
   const id = randomUUID();
   const project = {
@@ -290,6 +295,7 @@ function change(id, value) {
   const project = get(id);
   const request = cleanRequest(value) || project.request;
   if (!request) return 'animNoRequest';
+  if (settings.get().aiHelp === 'local') return 'animLocal';
   if (current) return 'animBusy';
   project.request = request;
   start(project);

@@ -2,6 +2,42 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.9.0',
+    date: '2026-12-21',
+    title: { en: 'You decide how much AI helps', nl: 'Jij bepaalt hoeveel AI helpt' },
+    changes: {
+      en: [
+        'Choose on your profile how much AI helps: fully local, light, heavy or fully by AI.',
+        'Fully local finds clips without using any of your Claude limit.',
+        'Choose which version of Claude and ChatGPT you use.',
+        'If you cancel searching again, your clips stay where they are.',
+      ],
+      nl: [
+        'Kies op je profiel hoeveel AI helpt: helemaal lokaal, licht, zwaar of volledig door AI.',
+        'Helemaal lokaal vindt clips zonder iets van je Claude-limiet te gebruiken.',
+        'Kies welke versie van Claude en ChatGPT je gebruikt.',
+        'Annuleer je opnieuw zoeken, dan blijven je clips gewoon staan.',
+      ],
+    },
+  },
+  {
+    version: '0.8.1',
+    date: '2026-12-21',
+    title: { en: 'Animations with sound', nl: 'Animaties met geluid' },
+    changes: {
+      en: [
+        'Animations now come with music and sound effects.',
+        'If you connected ChatGPT, it makes your animations. If that does not work, Claude takes over.',
+        'See how much of your plan each animation used.',
+      ],
+      nl: [
+        'Animaties hebben nu muziek en geluidseffecten.',
+        'Heb je ChatGPT gekoppeld, dan maakt die je animaties. Lukt dat niet, dan neemt Claude het over.',
+        'Zie bij elke animatie hoeveel van je abonnement die gebruikte.',
+      ],
+    },
+  },
+  {
     version: '0.8.0',
     date: '2026-12-20',
     title: { en: 'Animations (beta)', nl: 'Animaties (beta)' },

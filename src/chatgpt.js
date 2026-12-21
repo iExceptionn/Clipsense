@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const settings = require('./settings');
 
 const ISSUER = 'https://auth.openai.com';
 const AUTHORIZE_URL = `${ISSUER}/api/accounts/authorize`;
@@ -243,6 +244,7 @@ async function signIn({ other = false, getPage }) {
     // Geannuleerd terwijl het antwoord al binnenkwam.
     current.signal.throwIfAborted();
     store.account = account;
+    models = null;
     const firstTime = !store.welcomed && account.scopes.includes(PLAN_SCOPE);
     if (firstTime) store.welcomed = true;
     save();
@@ -344,7 +346,7 @@ async function accessToken() {
   return store.account.accessToken;
 }
 
-async function chooseModel(token, signal) {
+async function readModels(token, signal) {
   if (!models || Date.now() - models.at > 60 * 60_000) {
     let list = [];
     try {
@@ -355,11 +357,29 @@ async function chooseModel(token, signal) {
     } catch (error) {
       if (signal?.aborted) throw error;
     }
+    // Lukte het niet, dan volgt bij de volgende vraag een nieuwe poging.
+    if (!list.length) return [];
     models = { list, at: Date.now() };
   }
-  return PREFERRED_MODELS.find((id) => models.list.includes(id))
-    ?? models.list.filter((id) => /^gpt-\d/.test(id)).sort().reverse()[0]
+  return models.list;
+}
+
+async function chooseModel(token, signal) {
+  const list = await readModels(token, signal);
+  const { chatgptModel } = settings.get();
+  if (chatgptModel !== 'auto' && (!list.length || list.includes(chatgptModel))) return chatgptModel;
+  return PREFERRED_MODELS.find((id) => list.includes(id))
+    ?? list.filter((id) => /^gpt-\d/.test(id)).sort().reverse()[0]
     ?? PREFERRED_MODELS.at(-1);
+}
+
+// De modellen waaruit de gebruiker kan kiezen; leeg als ChatGPT niet gekoppeld of niet bereikbaar is.
+async function listModels() {
+  try {
+    return (await readModels(await accessToken())).filter((id) => /^gpt-\d/.test(id)).sort().reverse();
+  } catch {
+    return [];
+  }
 }
 
 // Zet de vorm van een Claude-vraag om naar die van de Responses API.
@@ -461,4 +481,4 @@ async function ask({ content, schema, signal, quality, onUsage }) {
   }
 }
 
-module.exports = { start, getState, signIn, cancelSignIn, signOut, ask };
+module.exports = { start, getState, signIn, cancelSignIn, signOut, ask, listModels };

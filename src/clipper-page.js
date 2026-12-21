@@ -2,7 +2,11 @@
 const clipperPage = (() => {
   const clipper = api.clipper;
   const STEPS = { youtube: ['tools', 'info', 'download', 'listen', 'moments'], twitch: ['tools', 'clips', 'download', 'chat', 'listen', 'moments'], file: ['tools', 'listen', 'moments'] };
-  const THOROUGH_STEPS = ['look', 'judge'];
+  // Eigen bestanden hebben geen tekst; dan kijkt Claude bij zware hulp ook naar het beeld.
+  const aiSteps = (help, sourceType) => {
+    if (help === 'full' || (help === 'heavy' && sourceType === 'file')) return ['look', 'judge'];
+    return help === 'light' && sourceType !== 'file' ? ['judge'] : [];
+  };
   const SAVE_DELAY_MS = 400;
   const MAX_UNDO = 100;
   const NEW_CLIP_SECONDS = 30;
@@ -41,6 +45,7 @@ const clipperPage = (() => {
 
   function clipTitle(clip) {
     if (clip.title) return clip.title;
+    if (clip.origin === 'local') return t('clipLocal', { time: formatTime(clip.start) });
     return clip.origin === 'loud' ? t('clipLoud', { time: formatTime(clip.start) }) : t('clipUntitled');
   }
 
@@ -351,7 +356,7 @@ const clipperPage = (() => {
     $('progress-steps').hidden = failed || status === 'queued';
     $('progress-meter').hidden = failed || status === 'queued';
     $('progress-meter').firstChild.style.width = `${progress?.total ?? 0}%`;
-    const steps = [...STEPS[sourceType], ...(mode === 'thorough' ? THOROUGH_STEPS : [])];
+    const steps = [...STEPS[sourceType], ...aiSteps(mode, sourceType)];
     const now = steps.indexOf(progress?.step);
     $('progress-steps').replaceChildren(...steps.map((step, i) => {
       const item = element('li', i < now ? 'done' : i === now ? 'now' : '');
@@ -363,7 +368,7 @@ const clipperPage = (() => {
   }
 
   async function add(action) {
-    const { error, ids } = await action({ format: checked('new-format'), length: checked('new-length'), mode: checked('new-mode') });
+    const { error, ids } = await action({ format: checked('new-format'), length: checked('new-length') });
     $('clip-form-error').textContent = error ? t(error) : '';
     if (!ids.length) return;
     $('clip-links').value = '';
@@ -382,10 +387,6 @@ const clipperPage = (() => {
     event.preventDefault();
     $('clip-form').requestSubmit();
   };
-  function renderModeHint() {
-    $('mode-hint').textContent = t(checked('new-mode') === 'fast' ? 'clipFastHint' : 'clipThoroughHint');
-  }
-  for (const input of document.querySelectorAll('[name=new-mode]')) input.onchange = renderModeHint;
   $('clip-links').oninput = () => { $('clip-form-error').textContent = ''; };
   $('clip-file').onclick = () => add((options) => clipper.addFile(options));
   $('library-new').onclick = () => {
@@ -759,7 +760,6 @@ const clipperPage = (() => {
   return {
     showNew,
     render() {
-      renderModeHint();
       renderLibrary();
       renderPlay();
       renderContent();

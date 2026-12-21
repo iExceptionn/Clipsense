@@ -106,10 +106,12 @@
                 <label><input type="radio" name="new-length" value="long"><span data-t="clipLong"></span></label>
               </div>
               <div class="mode" role="radiogroup" aria-labelledby="mode-label">
-                <span id="mode-label" class="legend" data-t="clipMode"></span>
+                <span id="mode-label" class="legend" data-t="aiTitle"></span>
                 <div class="segments">
-                  <label><input type="radio" name="new-mode" value="thorough" checked><span data-t="clipThorough"></span></label>
-                  <label><input type="radio" name="new-mode" value="fast"><span data-t="clipFast"></span></label>
+                  <label><input type="radio" name="new-help" value="local"><span data-t="aiLocalShort"></span></label>
+                  <label><input type="radio" name="new-help" value="light"><span data-t="aiLightShort"></span></label>
+                  <label><input type="radio" name="new-help" value="heavy"><span data-t="aiHeavyShort"></span></label>
+                  <label><input type="radio" name="new-help" value="full"><span data-t="aiFullShort"></span></label>
                 </div>
                 <p id="mode-hint" class="note"></p>
               </div>
@@ -404,6 +406,37 @@
           </section>
         </div>
 
+        <h2 id="ai-title" data-t="aiTitle"></h2>
+        <p class="note" data-t="aiHint"></p>
+        <div class="levels" role="radiogroup" aria-labelledby="ai-title">
+          <label><input type="radio" name="ai-help" value="local"><span class="card"><b data-t="aiLocal"></b><span><strong data-t="aiClips"></strong> <span data-t="aiLocalClips"></span></span><span><strong data-t="animTab"></strong> <span data-t="aiLocalAnim"></span></span></span></label>
+          <label><input type="radio" name="ai-help" value="light"><span class="card"><b data-t="aiLight"></b><span><strong data-t="aiClips"></strong> <span data-t="aiLightClips"></span></span><span><strong data-t="animTab"></strong> <span data-t="aiLightAnim"></span></span></span></label>
+          <label><input type="radio" name="ai-help" value="heavy"><span class="card"><b data-t="aiHeavy"></b><span><strong data-t="aiClips"></strong> <span data-t="aiHeavyClips"></span></span><span><strong data-t="animTab"></strong> <span data-t="aiHeavyAnim"></span></span></span></label>
+          <label><input type="radio" name="ai-help" value="full"><span class="card"><b data-t="aiFull"></b><span><strong data-t="aiClips"></strong> <span data-t="aiFullClips"></span></span><span><strong data-t="animTab"></strong> <span data-t="aiFullAnim"></span></span></span></label>
+        </div>
+        <div class="cards two models">
+          <section class="card">
+            <div class="panel">
+              <label for="claude-model" data-t="aiClaudeModel"></label>
+              <select id="claude-model">
+                <option value="auto" data-t="aiAuto"></option>
+                <option value="fable">Fable</option>
+                <option value="opus">Opus</option>
+                <option value="sonnet">Sonnet</option>
+                <option value="haiku">Haiku</option>
+              </select>
+            </div>
+            <p id="claude-model-hint" class="note"></p>
+          </section>
+          <section class="card">
+            <div class="panel">
+              <label for="chatgpt-model" data-t="aiChatgptModel"></label>
+              <select id="chatgpt-model"></select>
+            </div>
+            <p id="chatgpt-model-hint" class="note"></p>
+          </section>
+        </div>
+
         <h2 data-t="profilePreferences"></h2>
         <div class="cards three">
           <section class="card" aria-labelledby="theme-label">
@@ -453,7 +486,7 @@
             <h2 id="chatgpt-usage-title" data-t="chatgptUsageTitle"></h2>
             <button type="button" class="icon close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           </header>
-          <p data-t="chatgptUsageNone"></p>
+          <p data-t="chatgptUsageText"></p>
           <p class="note" data-t="chatgptUsageHint"></p>
           <button type="button" class="manage-usage" data-t="chatgptManage"></button>
         </section>
@@ -492,6 +525,11 @@
   <script src="floating.js"></script>
   <script src="usage-widget.js"></script>
   <script src="chatgpt-page.js"></script>
+  <script src="ai-settings.js"></script>
+  <!-- UPLOAD -->
+  <script src="upload/page.js"></script>
+  <!-- PROEF local-ai -->
+  <script src="local-ai/page.js"></script>
   <script src="animator-page.js"></script>
   <script src="clipper-page.js"></script>
 </body>

@@ -19,6 +19,9 @@ const SITES = { youtube, twitch };
 // Deel van de totale voortgang waarop elke stap begint en eindigt, naar hoe lang hij meestal duurt.
 const STEP_RANGE = { tools: [0, 5], info: [5, 15], clips: [5, 15], download: [15, 70], chat: [70, 74], listen: [74, 78], moments: [78, 88], look: [88, 92], judge: [92, 100] };
 
+// PROEF local-ai: localClips(clips, opties) mag titels geven aan clips die zonder AI gekozen zijn.
+const hooks = {};
+
 let notify = () => {};
 const queue = [];
 // Alles uit de huidige ronde, ook wat al klaar is, zodat de gebruiker achteraf ziet hoe het ging.
@@ -75,6 +78,13 @@ function keepAwake(on) {
   }
 }
 
+// Mislukt of geannuleerd. Bij opnieuw zoeken was de video al te bewerken en dat blijft zo, met de reden erbij.
+function stopped(project, code) {
+  const editable = project.searchingAgain && library.hasVideo(project);
+  Object.assign(project, editable ? { status: 'ready', error: null, notice: code } : { status: 'error', error: code });
+  project.searchingAgain = false;
+}
+
 async function next() {
   if (current || stopping) return;
   if (!queue.length) {
@@ -85,16 +95,15 @@ async function next() {
   const project = library.get(queue.shift());
   const controller = new AbortController();
   current = { id: project.id, controller, step: null, percent: null };
-  project.status = 'working';
+  Object.assign(project, { status: 'working', mode: settings.get().aiHelp });
   library.save(project);
   changed(project.id);
   try {
     await processProject(project, controller.signal);
-    project.status = 'ready';
+    Object.assign(project, { status: 'ready', searchingAgain: false });
   } catch (error) {
     if (stopping) return;
-    project.status = 'error';
-    project.error = controller.signal.aborted ? 'clipCancelled' : error.code?.startsWith?.('clip') ? error.code : 'clipFailed';
+    stopped(project, controller.signal.aborted ? 'clipCancelled' : error.code?.startsWith?.('clip') ? error.code : 'clipFailed');
     if (!controller.signal.aborted) console.error('Video verwerken mislukt:', error.message);
   }
   current = null;
@@ -212,13 +221,12 @@ async function processProject(project, signal) {
 // Lukt Claude niet, dan blijft de video gewoon te bewerken en staat de reden erbij.
 async function findMoments(project, info, levels, { programs, size, signal }) {
   const { duration, mode, format, videoFile, clips, suggestions } = project;
-  const thorough = mode === 'thorough';
   const [width, height] = media.SIZES[format];
   const limit = createLimit(4);
   let found;
   try {
     found = await moments.search(settings.get().claudeMode === 'apiKey' ? claude.ask : claudeCode.ask, info, levels, {
-      duration, thorough, size, signal,
+      duration, help: mode, size, signal,
       range: library.LENGTHS[project.length], ratio: width / height,
       language: settings.get().language, taste: taste.prompt(),
       // Wat er al staat of eerder is weggegooid, hoeft niet nog eens.
@@ -236,6 +244,7 @@ async function findMoments(project, info, levels, { programs, size, signal }) {
     project.notice = error.code?.startsWith?.('claude') ? error.code : 'claudeUnavailable';
     return;
   }
+  if (mode === 'local') await hooks.localClips?.(found.clips, { transcript: info?.transcript ?? [], language: settings.get().language, signal }); // PROEF local-ai
   const fresh = found.clips.map((clip) => library.cleanClip(clip, duration));
   clips.push(...fresh);
   suggestions.push(...fresh.map(({ id, start, end, title }) => ({ id, start, end, title, quote: quote(project, start, end), at: Date.now() })));
@@ -264,7 +273,7 @@ function createLimit(count) {
 function searchAgain(id) {
   const project = library.get(id);
   if (project.status !== 'ready') return;
-  project.analyzed = false;
+  Object.assign(project, { analyzed: false, searchingAgain: true });
   enqueue(id);
 }
 
@@ -284,7 +293,7 @@ function cancel(id) {
   if (index < 0) return;
   queue.splice(index, 1);
   const project = library.get(id);
-  Object.assign(project, { status: 'error', error: 'clipCancelled' });
+  stopped(project, 'clipCancelled');
   library.save(project);
   changed(id);
 }
@@ -327,7 +336,7 @@ function stopAll() {
 }
 
 module.exports = {
-  enqueue, searchAgain, moveFirst, cancel, exportClip, stopAll, getProgress,
+  hooks, enqueue, searchAgain, moveFirst, cancel, exportClip, stopAll, getProgress,
   start: (callback) => {
     notify = callback;
     resume();

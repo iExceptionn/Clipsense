@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('clipsense', {
   state: () => ipcRenderer.invoke('app:state'),
   saveProfile: (changes) => ipcRenderer.invoke('profile:save', changes),
+  saveAi: (changes) => ipcRenderer.invoke('ai:save', changes),
   forgetTaste: () => ipcRenderer.invoke('taste:forget'),
   chooseVideoDir: () => ipcRenderer.invoke('videos:choose'),
   openVideoDir: () => ipcRenderer.invoke('videos:open'),
@@ -17,6 +18,7 @@ contextBridge.exposeInMainWorld('clipsense', {
   signInChatgpt: (other) => ipcRenderer.invoke('chatgpt:sign-in', other),
   cancelChatgpt: () => ipcRenderer.invoke('chatgpt:cancel'),
   signOutChatgpt: () => ipcRenderer.invoke('chatgpt:sign-out'),
+  chatgptModels: () => ipcRenderer.invoke('chatgpt:models'),
   openChatgptUsage: () => ipcRenderer.invoke('chatgpt:open-usage'),
   onChatgptState: (callback) => ipcRenderer.on('chatgpt:state', (_event, chatgpt) => callback(chatgpt)),
   clipper: {
@@ -48,6 +50,24 @@ contextBridge.exposeInMainWorld('clipsense', {
     save: (id) => ipcRenderer.invoke('animator:save', id),
     remove: (id) => ipcRenderer.invoke('animator:remove', id),
     onEvent: (callback) => ipcRenderer.on('animator:event', (_event, data) => callback(data)),
+  },
+  // UPLOAD
+  upload: {
+    state: () => ipcRenderer.invoke('upload:state'),
+    videos: () => ipcRenderer.invoke('upload:videos'),
+    addAccount: (name) => ipcRenderer.invoke('upload:add-account', name),
+    login: (id) => ipcRenderer.invoke('upload:login', id),
+    removeAccount: (id) => ipcRenderer.invoke('upload:remove-account', id),
+    approve: (request) => ipcRenderer.invoke('upload:approve', request),
+    retry: (id) => ipcRenderer.invoke('upload:retry', id),
+    remove: (id) => ipcRenderer.invoke('upload:remove', id),
+    onEvent: (callback) => ipcRenderer.on('upload:event', (_event, data) => callback(data)),
+  },
+  // PROEF local-ai
+  localAi: {
+    state: () => ipcRenderer.invoke('local-ai:state'),
+    save: (changes) => ipcRenderer.invoke('local-ai:save', changes),
+    download: () => ipcRenderer.invoke('local-ai:download'),
   },
   updateStatus: () => ipcRenderer.invoke('update:status'),
   checkForUpdate: () => ipcRenderer.invoke('update:check'),

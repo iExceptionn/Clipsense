@@ -38,7 +38,7 @@ function load() {
     const saved = readJson(dataFile(id, 'project.json'));
     if (saved?.id !== id) continue;
     // Projecten van voor versie 0.6.0 hebben deze velden nog niet.
-    const project = { mode: 'thorough', suggestions: [], exported: {}, ...saved };
+    const project = { mode: 'full', suggestions: [], exported: {}, ...saved };
     projects.set(id, project);
   }
 }
@@ -51,14 +51,15 @@ function get(id) {
 
 const save = (project) => writeJson(dataFile(project.id, 'project.json'), project);
 
-function create({ source, title = '', format, length, mode }) {
+function create({ source, title = '', format, length }) {
   const id = randomUUID();
   const project = {
     id, source, title,
     channel: '', duration: 0,
     format: FORMATS.includes(format) ? format : FORMATS[0],
     length: length in LENGTHS ? length : 'normal',
-    mode: mode === 'fast' ? 'fast' : 'thorough',
+    // De hulp van AI bij de laatste keer verwerken; jobs.js zet hem bij het begin op de instelling.
+    mode: settings.get().aiHelp,
     // Vast bij het aanmaken, zodat een andere videomap bestaande projecten niet breekt.
     mediaDir: source.type === 'file' ? null : path.join(settings.get().videoDir, 'Clipsense bronvideo\'s', id),
     videoFile: source.type === 'file' ? source.file : null,
@@ -84,7 +85,7 @@ function cleanClip(clip, duration) {
     start, end: number(clip.end, Math.min(duration, start + MIN_CLIP), duration, duration),
     title: text(clip.title, 120),
     reason: text(clip.reason, 600),
-    origin: ['claude', 'loud'].includes(clip.origin) ? clip.origin : 'user',
+    origin: ['claude', 'local', 'loud'].includes(clip.origin) ? clip.origin : 'user',
     fit: FITS.includes(clip.fit) ? clip.fit : 'fill',
     focus: number(clip.focus, 0, 1, 0.5),
     text: text(clip.text, 160),

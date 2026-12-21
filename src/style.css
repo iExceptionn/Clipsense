@@ -204,6 +204,20 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .path { overflow-wrap: anywhere; user-select: text; }
 .panel .path { flex: 1 1 100%; }
 
+/* Hoeveel de AI helpt: vier kaarten waarvan je er één kiest. */
+.page h2:has(+ .note) { margin-bottom: 2px; }
+.levels { margin: 12px 0 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.levels label { position: relative; display: grid; cursor: pointer; }
+.levels input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.levels .card { gap: 8px; padding: 16px; font-size: 14px; color: var(--muted); }
+.levels b { font-size: 17px; font-weight: 700; color: var(--text); }
+.levels strong { display: block; color: var(--text); font-weight: 600; }
+.levels label:hover .card { background: var(--hover); }
+.levels input:checked + .card { background: color-mix(in srgb, var(--hit) 16%, var(--raised)); box-shadow: inset 0 0 0 2px var(--hit); }
+.levels input:focus-visible + .card { outline: 2px solid var(--focus); outline-offset: 2px; }
+.models .panel { margin-top: 0; }
+.models + h2 { margin-top: 22px; }
+
 /* Thema kiezen met een klein voorbeeld van de app. */
 .themes { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .themes label { position: relative; display: grid; gap: 6px; cursor: pointer; font-weight: 600; text-align: center; }
@@ -281,7 +295,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
   .chatgpt-button .chatgpt-logo { background-image: url(images/chatgpt-black.svg); }
 }
 
-@media (max-width: 980px) { .cards.three { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 980px) { .levels { grid-template-columns: 1fr 1fr; } .cards.three { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) {
   .cards.two, .cards.three { grid-template-columns: 1fr; }
   .profile-head { flex-wrap: wrap; }

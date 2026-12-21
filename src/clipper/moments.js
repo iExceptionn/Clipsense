@@ -1,5 +1,8 @@
-// Laat Claude de beste momenten kiezen. Eerst zoekt hij in de hele video naar kandidaten, op basis
-// van kijkers, geluid en tekst. Bij grondig zoeken vergelijkt hij die daarna met beeld en tekst per zin.
+// Zoekt de beste momenten, met zoveel hulp van Claude als de gebruiker wil:
+// - local: Clipsense kiest zelf, op basis van kijkers en geluid. Er gaat niets naar Claude.
+// - light: Claude kiest uit wat Clipsense zelf vond en ziet alleen de tekst daaromheen.
+// - heavy: Claude zoekt zelf in de hele tekst en alle gegevens van kijkers.
+// - full: daarna vergelijkt hij de kandidaten nog met beeld en tekst per zin.
 const { WAVE_RATE } = require('./media');
 
 const MAX_TRANSCRIPT = 400_000;
@@ -9,6 +12,9 @@ const MIN_REPLAY = 0.25;
 const MAX_CANDIDATES = 20;
 // Zoveel seconden tekst voor en na een kandidaat ziet Claude in de tweede ronde.
 const CONTEXT = 40;
+// Bij lichte hulp ziet hij minder kandidaten en minder tekst, zodat het echt weinig verbruikt.
+const LIGHT_CONTEXT = 8;
+const LIGHT_EXTRA = 2;
 
 // De hoogste punten die minstens `gap` seconden uit elkaar liggen.
 function topPeaks(points, gap, count) {
@@ -116,16 +122,16 @@ const quote = (transcript, start, end) => sentences(transcript)
 const closest = (items, key, time) => items.reduce((best, item) => (!best || Math.abs(item[key] - time) < Math.abs(best[key] - time) ? item : best), null);
 
 // Legt begin en einde precies tussen twee zinnen, met een klein beetje lucht.
-function snap(clip, lines, duration) {
+function snap(clip, lines, duration, reach = 1.5) {
   const first = closest(lines, 'start', clip.start);
   const last = closest(lines, 'end', clip.end);
   let { start, end } = clip;
-  if (first && Math.abs(first.start - start) <= 1.5) {
+  if (first && Math.abs(first.start - start) <= reach) {
     start = Math.max(0, lines[lines.indexOf(first) - 1]?.end ?? 0, first.start - 0.15);
     // Overlappen de zinnen, dan gaat het begin van deze zin voor.
     start = Math.min(start, first.start);
   }
-  if (last && Math.abs(last.end - end) <= 1.5) {
+  if (last && Math.abs(last.end - end) <= reach) {
     const next = lines[lines.indexOf(last) + 1]?.start ?? duration;
     end = Math.min(duration, Math.max(last.end, Math.min(last.end + 0.4, next - 0.05)));
   }
@@ -191,7 +197,8 @@ ${section('Most replayed parts (1 = most replayed)', replayPeaks(info.heatmap, d
 }${transcript ? `\n## Transcript\n${transcript}\n` : ''}`;
 }
 
-function judgeContent(info, candidates, loud, { duration, range, language, taste }) {
+function judgeContent(info, candidates, loud, { duration, range, language, taste, help }) {
+  const context = help === 'light' ? LIGHT_CONTEXT : CONTEXT;
   const lines = sentences(info?.transcript ?? []);
   const replays = replayPeaks(info?.heatmap ?? [], duration);
   const mentions = commentPeaks(info?.comments ?? [], duration);
@@ -202,7 +209,7 @@ For every clip you keep:
 - Set start and end precisely. Where there are sentences, start exactly at the start time of the sentence that grabs attention and end at the end time of the sentence or reaction that pays off. Cut slow lead-in and anything after the payoff.
 - It lasts between ${range[0]} and ${range[1]} seconds, stays close to its candidate and does not overlap another clip.
 - Grade honestly and use the whole scale. Most clips are a 5 or 6; a 9 is rare.
-- Look at the frames. Each image shows nine frames of the candidate, in reading order, at the times listed. Judge whether something visibly happens: reactions, action, a reveal. Name where the main subject is and whether the story survives a crop.
+${candidates.some(({ frames }) => frames) ? `- Look at the frames. Each image shows nine frames of the candidate, in reading order, at the times listed. Judge whether something visibly happens: reactions, action, a reveal. Name where the main subject is and whether the story survives a crop.` : '- There are no frames. Judge by the sentences and signals, and set framing to crop and subject to 0.5.'}
 - Describe only what the frames, sentences and signals show. Do not invent what happens.
 - Write title and reason in ${languageName(language)}.
 ${taste}
@@ -212,7 +219,7 @@ Video title: ${info?.title ?? 'unknown'}`)];
   candidates.forEach((candidate, i) => {
     const { start, end, title, reason, frames } = candidate;
     const near = (items) => items.filter(({ time }) => time >= start - 5 && time <= end + 5);
-    const spoken = lines.filter((line) => line.end > start - CONTEXT && line.start < end + CONTEXT);
+    const spoken = lines.filter((line) => line.end > start - context && line.start < end + context);
     const signals = [
       ...near(replays).map(({ time, value }) => `replayed a lot at ${round(time)} (${value.toFixed(2)} of 1)`),
       ...near(mentions).map(({ time, mentions: times, examples }) => `${times} comments point to ${time}, e.g. ${JSON.stringify(examples[0].text)}`),
@@ -245,11 +252,46 @@ function cleanSuggestions(clips, duration, [min, max]) {
   return result;
 }
 
-// Alleen het geluid, voor een video zonder gegevens van kijkers.
-function loudSuggestions(loud, duration, range) {
-  const length = (range[0] + range[1]) / 2;
-  const clips = loud.map(({ time }) => ({ start: Math.max(0, time - length * 0.6), end: Math.min(duration, time + length * 0.4) }));
-  return cleanSuggestions(clips, duration, range).map((clip) => ({ ...clip, title: '', reason: '', origin: 'loud' }));
+const SIGNALS = {
+  en: { clip: 'Viewers made their own clip of this.', replay: 'Viewers replayed this part a lot.', chat: 'The chat got busy here.', comment: 'Viewers mention this moment in the comments.', loud: 'The sound suddenly gets louder here.' },
+  nl: { clip: 'Kijkers maakten hier zelf een clip van.', replay: 'Kijkers bekeken dit stuk vaak opnieuw.', chat: 'De chat werd hier druk.', comment: 'Kijkers noemen dit moment in de reacties.', loud: 'Het geluid wordt hier plotseling harder.' },
+};
+
+// Kiest momenten zonder AI: elk signaal telt mee naar hoe sterk het is, en waar er meer samenvallen wint.
+function localSuggestions(info, loud, { duration, range, language }) {
+  const { heatmap = [], comments = [], viewerClips = [], chatPeaks = [], transcript = [] } = info ?? {};
+  const lines = sentences(transcript);
+  const mentions = commentPeaks(comments, duration);
+  const mostMentioned = Math.max(5, ...mentions.map(({ value }) => value));
+  const mostViews = Math.max(1, ...viewerClips.map(({ views }) => views));
+  const signals = [
+    ...viewerClips.map(({ start, end, views, title }) => ({ kind: 'clip', time: (start + end) / 2, weight: 1 + (2 * Math.log2(1 + views)) / Math.log2(1 + mostViews), start, end, title })),
+    // Aan het begin kijkt iedereen; dat is geen piek.
+    ...replayPeaks(heatmap, duration).filter(({ time }) => time > duration * 0.02).map(({ time, value }) => ({ kind: 'replay', time, weight: 3 * value })),
+    // De chat reageert een paar seconden later.
+    ...chatPeaks.map(({ time, factor }) => ({ kind: 'chat', time: Math.max(0, time - 5), weight: Math.min(2, factor / 2) })),
+    ...mentions.map(({ time, value }) => ({ kind: 'comment', time, weight: (2 * value) / mostMentioned })),
+    ...loud.map(({ time, value }) => ({ kind: 'loud', time, weight: Math.min(1, value / 60) })),
+  ];
+  const usual = (range[0] + range[1]) / 2;
+  const clips = signals.map(({ time, start, end }) => {
+    const length = Math.min(range[1], Math.max(range[0], end ? end - start : usual));
+    const from = Math.max(0, end ? time - length / 2 : time - length * 0.6);
+    const whole = { start: from, end: Math.min(duration, from + length) };
+    // Liever een paar seconden schuiven dan midden in een zin beginnen of stoppen.
+    const clip = snap(whole, lines, duration, 5);
+    const fits = clip.end - clip.start >= range[0] && clip.end - clip.start <= range[1];
+    const { start: first, end: last } = fits ? clip : whole;
+    const inside = signals.filter((signal) => signal.time >= first && signal.time <= last);
+    const kinds = Object.keys(SIGNALS.en).filter((kind) => inside.some((signal) => signal.kind === kind));
+    const named = inside.filter(({ title }) => title).sort((a, b) => b.weight - a.weight)[0];
+    return {
+      start: first, end: last, strength: inside.reduce((sum, { weight }) => sum + weight, 0),
+      title: named?.title ?? '', reason: kinds.map((kind) => SIGNALS[language][kind]).join(' '), kinds,
+    };
+  });
+  return cleanSuggestions(clips.sort((a, b) => b.strength - a.strength), duration, range)
+    .map(({ start, end, title, reason, kinds }) => ({ start, end, title, reason, origin: kinds.every((kind) => kind === 'loud') ? 'loud' : 'local' }));
 }
 
 const grade = (value) => Math.min(10, Math.max(1, Math.round(value) || 1));
@@ -285,7 +327,7 @@ const hasViewerSignals = (info) => Boolean(info && [info.transcript, info.heatma
 
 // Geeft de clips terug, plus een foutcode als de tweede ronde niet lukte en de eerste telt.
 async function search(ask, info, levels, options) {
-  const { duration, range, thorough, signal, onStep, getFrames, avoid } = options;
+  const { duration, range, help, signal, onStep, getFrames, avoid } = options;
   const loud = loudPeaks(levels);
   const lines = sentences(info?.transcript ?? []);
   const isNew = ({ start, end }) => !avoid.some((old) => Math.min(end, old.end) - Math.max(start, old.start) > (end - start) / 2);
@@ -293,34 +335,39 @@ async function search(ask, info, levels, options) {
   const text = (value) => [{ type: 'text', text: value }];
 
   onStep('moments');
+  const known = hasViewerSignals(info);
+  const usesAll = help === 'heavy' || help === 'full';
   let candidates;
-  if (hasViewerSignals(info)) {
-    const count = thorough ? Math.min(MAX_CANDIDATES, clipCount(duration) * 2 + 2) : clipCount(duration);
-    const { clips } = await ask({ content: text(findPrompt(info, loud, { ...options, count })), schema: FIND_SCHEMA, signal, quality: thorough ? 'careful' : 'quick' });
+  if (known && usesAll) {
+    const count = help === 'full' ? Math.min(MAX_CANDIDATES, clipCount(duration) * 2 + 2) : clipCount(duration);
+    const { clips } = await ask({ content: text(findPrompt(info, loud, { ...options, count })), schema: FIND_SCHEMA, signal, quality: 'careful' });
     candidates = cleanSuggestions(clips, duration, range).filter(isNew);
-  } else candidates = loudSuggestions(loud, duration, range).filter(isNew);
+  } else candidates = localSuggestions(info, loud, options).filter(isNew).slice(0, help === 'light' ? clipCount(duration) + LIGHT_EXTRA : MAX_CANDIDATES);
   const firstRound = () => finish(candidates.slice(0, clipCount(duration)));
-  if (!thorough || !candidates.length) return { clips: firstRound(), error: null };
+  // Bij een eigen bestand is er geen tekst: dan heeft Claude de beelden nodig om iets te kunnen kiezen.
+  const looks = help === 'full' || (help === 'heavy' && !known);
+  const judges = looks || (help === 'light' && known);
+  if (!judges || !candidates.length) return { clips: firstRound(), error: null };
 
   try {
-    onStep('look', 0);
+    if (looks) onStep('look', 0);
     let ready = 0;
-    candidates = await Promise.all(candidates.map(async (candidate) => {
+    if (looks) candidates = await Promise.all(candidates.map(async (candidate) => {
       const frames = await getFrames(candidate);
       ready += 1;
       onStep('look', Math.floor((ready / candidates.length) * 100));
       return { ...candidate, frames };
     }));
     onStep('judge');
-    const { clips } = await ask({ content: judgeContent(info, candidates, loud, options), schema: JUDGE_SCHEMA, signal, quality: 'best' });
+    const { clips } = await ask({ content: judgeContent(info, candidates, loud, options), schema: JUDGE_SCHEMA, signal, quality: help === 'light' ? 'quick' : 'best' });
     const chosen = cleanJudged(clips, candidates, options);
     // Vindt Claude alles zwak, dan beslist de gebruiker zelf over de beste kandidaten.
     return chosen.length ? { clips: finish(chosen), error: null } : { clips: firstRound().slice(0, 3), error: 'clipWeak' };
   } catch (error) {
     if (signal.aborted) throw error;
     console.error('Tweede ronde mislukt:', error.message);
-    return { clips: firstRound(), error: error.code === 'claudeLimit' || error.code === 'claudeNotConnected' ? error.code : 'clipFirstRound' };
+    return { clips: firstRound(), error: ['claudeLimit', 'claudeNotConnected', 'claudeModelUnavailable', 'claudeKeyNoAccess'].includes(error.code) ? error.code : 'clipFirstRound' };
   }
 }
 
-module.exports = { search, quote, sentences, snap, focusFor, cleanJudged, cleanSuggestions, commentPeaks };
+module.exports = { search, localSuggestions, quote, sentences, snap, focusFor, cleanJudged, cleanSuggestions, commentPeaks };

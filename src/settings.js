@@ -5,6 +5,11 @@ const path = require('node:path');
 const LANGUAGES = ['en', 'nl'];
 const THEMES = ['dark', 'light'];
 const CLAUDE_MODES = ['subscription', 'apiKey'];
+// Hoeveel betaalde AI helpt: niet, alleen kiezen uit wat Clipsense zelf vindt, zelf zoeken, of alles.
+const AI_LEVELS = ['local', 'light', 'heavy', 'full'];
+const CLAUDE_MODELS = ['auto', 'fable', 'opus', 'sonnet', 'haiku'];
+// Welke modellen van ChatGPT er zijn, hangt af van het account.
+const isChatgptModel = (value) => typeof value === 'string' && /^[\w.-]{1,64}$/.test(value);
 const MAX_NAME = 40;
 
 let settings;
@@ -26,6 +31,9 @@ function load() {
     language: LANGUAGES.includes(saved.language) ? saved.language : 'en',
     theme: THEMES.includes(saved.theme) ? saved.theme : 'dark',
     claudeMode: CLAUDE_MODES.includes(saved.claudeMode) ? saved.claudeMode : 'subscription',
+    aiHelp: AI_LEVELS.includes(saved.aiHelp) ? saved.aiHelp : 'full',
+    claudeModel: CLAUDE_MODELS.includes(saved.claudeModel) ? saved.claudeModel : 'auto',
+    chatgptModel: isChatgptModel(saved.chatgptModel) ? saved.chatgptModel : 'auto',
     videoDir: typeof saved.videoDir === 'string' && path.isAbsolute(saved.videoDir)
       ? saved.videoDir
       : path.join(app.getPath('videos'), 'Clipsense'),
@@ -62,6 +70,9 @@ function update(changes) {
   if (LANGUAGES.includes(changes.language)) settings.language = changes.language;
   if (THEMES.includes(changes.theme)) settings.theme = changes.theme;
   if (CLAUDE_MODES.includes(changes.claudeMode)) settings.claudeMode = changes.claudeMode;
+  if (AI_LEVELS.includes(changes.aiHelp)) settings.aiHelp = changes.aiHelp;
+  if (CLAUDE_MODELS.includes(changes.claudeModel)) settings.claudeModel = changes.claudeModel;
+  if (isChatgptModel(changes.chatgptModel)) settings.chatgptModel = changes.chatgptModel;
   if ('videoDir' in changes) settings.videoDir = changes.videoDir;
   if ('lastAutoInstall' in changes) settings.lastAutoInstall = changes.lastAutoInstall;
   save();

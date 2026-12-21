@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { parseUsage } = require('./claude-usage');
 const { run } = require('./clipper/process');
+const settings = require('./settings');
 
 const STATUS_TIMEOUT_MS = 20_000;
 
@@ -72,6 +73,9 @@ function signIn() {
 // Stelt een vraag via Claude Code. Zonder hulpmiddelen en instellingen van de gebruiker, zodat
 // tekst van een videopagina niets op de pc kan uitvoeren.
 async function ask(question) {
+  // Een zelf gekozen model wordt nooit stilletjes vervangen.
+  const { claudeModel } = settings.get();
+  if (claudeModel !== 'auto') return askModel(claudeModel, question);
   if (question.quality !== 'best') return askModel('sonnet', question);
   try {
     return await askModel('opus', question);
@@ -108,6 +112,7 @@ async function askModel(model, { content, schema, signal, quality, onUsage }) {
   const text = String(answer.result ?? '');
   if (/limit/i.test(text)) throw fail('claudeLimit');
   if (/log ?in|auth/i.test(text)) throw fail('claudeNotConnected');
+  if (/model/i.test(text)) throw fail('claudeModelUnavailable');
   throw new Error(`Claude Code gaf geen bruikbaar antwoord: ${text.slice(0, 200)}`);
 }
 

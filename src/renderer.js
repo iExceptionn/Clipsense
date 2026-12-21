@@ -50,6 +50,7 @@ function renderState() {
   animatorPage.render();
   usageWidget.render();
   chatgptPage.render();
+  aiSettings.render();
 }
 
 function element(tag, className, text) {
@@ -160,6 +161,7 @@ function showPage(page) {
     $('chatgpt-error').textContent = '';
     refreshClaudeCode();
     refreshTaste();
+    aiSettings.refresh();
   }
 }
 
