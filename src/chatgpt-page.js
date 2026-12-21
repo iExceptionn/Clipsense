@@ -48,6 +48,7 @@ const chatgptPage = (() => {
     if (!state) return;
     state.chatgpt = chatgpt;
     render();
+    animatorPage.render();
   });
 
   return { render };

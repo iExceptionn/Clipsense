@@ -62,7 +62,7 @@ function disconnect() {
 }
 
 // Stelt Claude een vraag en geeft het antwoord terug in de vorm van het schema.
-async function ask({ content, schema, signal, quality, maxTokens = 32_000 }) {
+async function ask({ content, schema, signal, quality, onUsage, maxTokens = 32_000 }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   if (!apiKey) throw fail('claudeNotConnected');
   let message;
@@ -83,6 +83,8 @@ async function ask({ content, schema, signal, quality, maxTokens = 32_000 }) {
     if (error instanceof Anthropic.APIConnectionError) throw fail('claudeOffline');
     throw error;
   }
+  const { input_tokens: input = 0, cache_read_input_tokens: read = 0, cache_creation_input_tokens: written = 0, output_tokens: output = 0 } = message.usage ?? {};
+  onUsage?.({ input: input + read + written, output });
   if (message.stop_reason !== 'end_turn') throw new Error(`Claude stopte met ${message.stop_reason}`);
   return JSON.parse(message.content.filter((block) => block.type === 'text').map((block) => block.text).join(''));
 }

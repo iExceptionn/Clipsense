@@ -51,6 +51,31 @@ window.prepare = async ({ width, height, duration, imageCount }) => {
   await animation.setup({ stage, width, height, duration, images, THREE, kit: { clamp, lerp, ease, progress, createRandom } });
 };
 
+// Rendert het geluid van de animatie, als die er een heeft, en geeft het terug als 16-bits stereo in base64.
+window.sound = async ({ duration, sampleRate }) => {
+  if (typeof animation.sound !== 'function') return null;
+  const audio = new OfflineAudioContext(2, Math.round(duration * sampleRate), sampleRate);
+  Math.random = createRandom(2);
+  await animation.sound({ audio, duration, kit: { clamp, lerp, ease, progress, createRandom } });
+  const rendered = await audio.startRendering();
+  const [left, right] = [rendered.getChannelData(0), rendered.getChannelData(1)];
+  const pcm = new Int16Array(left.length * 2);
+  let peak = 0;
+  for (let i = 0; i < left.length; i++) {
+    for (const [channel, value] of [[0, left[i]], [1, right[i]]]) {
+      const sample = Number.isFinite(value) ? clamp(value, -1, 1) : 0;
+      peak = Math.max(peak, Math.abs(sample));
+      pcm[i * 2 + channel] = Math.round(sample * 32767);
+    }
+  }
+  // Stilte telt als geen geluid.
+  if (peak < 0.001) return null;
+  const bytes = new Uint8Array(pcm.buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+
 window.show = async (time) => {
   await animation.render(time);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

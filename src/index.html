@@ -245,7 +245,7 @@
       <section id="anim-start">
         <form id="anim-form">
           <h1 class="display" data-t="animTitle"></h1>
-          <p class="note" data-t="animBeta"></p>
+          <p class="note" id="anim-beta"></p>
           <div>
             <label for="anim-request" class="legend" data-t="animRequest"></label>
             <textarea id="anim-request" rows="4" maxlength="4000" aria-describedby="anim-form-error"></textarea>
@@ -279,7 +279,8 @@
           </div>
           <span id="anim-form-error" class="note error" role="alert"></span>
           <button type="submit" class="primary big" data-t="animMake"></button>
-          <p class="note" data-t="animCost"></p>
+          <p class="note" id="anim-cost"></p>
+          <p class="note" id="anim-average" hidden></p>
         </form>
       </section>
 
@@ -290,12 +291,14 @@
             <p id="anim-step" class="display" role="status"></p>
             <i class="meter"><i></i></i>
             <p id="anim-wait" class="note" data-t="animWait"></p>
+            <p id="anim-usage" class="note"></p>
             <button id="anim-cancel" type="button" data-t="clipCancel"></button>
           </div>
         </div>
         <div id="anim-side">
           <h1></h1>
           <p id="anim-asked" class="note"></p>
+          <p id="anim-used" class="note"></p>
           <div id="anim-failed">
             <p class="error" role="alert"></p>
             <button type="button" data-t="clipRetry"></button>

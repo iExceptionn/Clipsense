@@ -322,4 +322,143 @@ function start(onChange) {
   setInterval(keepAlive, RENEW_INTERVAL_MS);
 }
 
-module.exports = { start, getState, signIn, cancelSignIn, signOut };
+// ---------- Vragen stellen met het abonnement ----------
+// Beschreven op https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
+// en preview-limitations: alleen POST /v1/responses, altijd stream en store false.
+
+const RESPONSES_URL = `${RESOURCE}/responses`;
+const MODELS_URL = `${RESOURCE}/models`;
+const ASK_TIMEOUT_MS = 20 * 60_000;
+// Het beste model eerst; welke er zijn, hangt af van het account.
+const PREFERRED_MODELS = ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-sol'];
+const LIMIT_CODES = ['subscription_sharing_usage_limit_exceeded'];
+const NOT_ALLOWED_CODES = [
+  'subscription_sharing_user_not_eligible', 'subscription_sharing_invalid_user', 'chatpass_v2_scope_not_authorized', 'chatpass_v2_invalid_authorization_context',
+];
+let models = null; // { list, at }
+
+async function accessToken() {
+  if (getState().status !== 'ready') throw fail('chatgptNotConnected');
+  if (store.account.expiresAt - Date.now() < 2 * 60_000) await renew();
+  if (getState().status !== 'ready' || store.account.expiresAt <= Date.now()) throw fail('chatgptNotConnected');
+  return store.account.accessToken;
+}
+
+async function chooseModel(token, signal) {
+  if (!models || Date.now() - models.at > 60 * 60_000) {
+    let list = [];
+    try {
+      const response = await fetch(MODELS_URL, {
+        headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)].filter(Boolean)),
+      });
+      if (response.ok) list = ((await response.json()).data ?? []).filter((item) => !item.visibility || item.visibility === 'list').map(({ id }) => id);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+    }
+    models = { list, at: Date.now() };
+  }
+  return PREFERRED_MODELS.find((id) => models.list.includes(id))
+    ?? models.list.filter((id) => /^gpt-\d/.test(id)).sort().reverse()[0]
+    ?? PREFERRED_MODELS.at(-1);
+}
+
+// Zet de vorm van een Claude-vraag om naar die van de Responses API.
+const toInput = (content) => content.map((part) => (part.type === 'image'
+  ? { type: 'input_image', image_url: `data:${part.source.media_type};base64,${part.source.data}` }
+  : { type: 'input_text', text: part.text }));
+
+// Leest de stroom van gebeurtenissen en geeft de tekst van het antwoord terug.
+async function readStream(body) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let text = '';
+  const handle = (event) => {
+    if (event.type === 'response.output_text.delta') text += event.delta ?? '';
+    if (event.type === 'response.completed') {
+      const done = (event.response?.output ?? []).flatMap((item) => item.content ?? []).filter((part) => part.type === 'output_text').map((part) => part.text).join('');
+      const usage = event.response?.usage ?? {};
+      return { done: true, text: done || text, usage: { input: usage.input_tokens ?? 0, output: usage.output_tokens ?? 0 } };
+    }
+    if (event.type === 'response.failed' || event.type === 'error') {
+      const error = event.response?.error ?? event.error ?? event;
+      throw Object.assign(new Error(`ChatGPT gaf een fout: ${error.code ?? ''} ${error.message ?? ''}`), { reason: error.code, param: error.param });
+    }
+    if (event.type === 'response.incomplete') throw new Error(`ChatGPT stopte voortijdig: ${event.response?.incomplete_details?.reason ?? ''}`);
+    return null;
+  };
+  for await (const chunk of body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let end;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const data = block.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n');
+      if (!data || data === '[DONE]') continue;
+      const result = handle(JSON.parse(data));
+      if (result) return result;
+    }
+  }
+  throw new Error('ChatGPT brak het antwoord af');
+}
+
+function parseJson(text) {
+  const clean = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  return JSON.parse(clean.slice(clean.indexOf('{'), clean.lastIndexOf('}') + 1));
+}
+
+// Stelt een vraag met het ChatGPT-abonnement, in dezelfde vorm als claude.ask.
+async function ask({ content, schema, signal, quality, onUsage }) {
+  const token = await accessToken();
+  const model = await chooseModel(token, signal);
+  const options = { format: true, reasoning: quality !== 'quick' };
+  for (let tries = 0; ; tries++) {
+    const body = {
+      model, stream: true, store: false,
+      instructions: options.format
+        ? 'Answer with JSON in the requested format.'
+        : `Answer with only one JSON object that matches this JSON schema, without any other text:\n${JSON.stringify(schema)}`,
+      input: [{ type: 'message', role: 'user', content: toInput(content) }],
+      ...(options.format && { text: { format: { type: 'json_schema', name: 'answer', schema, strict: true } } }),
+      ...(options.reasoning && { reasoning: { effort: 'high' } }),
+    };
+    let response;
+    try {
+      response = await fetch(RESPONSES_URL, {
+        method: 'POST', redirect: 'error',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(ASK_TIMEOUT_MS)].filter(Boolean)),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw fail('chatgptOffline');
+    }
+    try {
+      if (!response.ok) {
+        const answer = await response.json().catch(() => ({}));
+        const { code: reason, param } = answer.error ?? {};
+        throw Object.assign(new Error(`ChatGPT antwoordde ${response.status}: ${reason ?? answer.detail ?? ''}`), { status: response.status, reason, param });
+      }
+      const { text, usage } = await readStream(response.body);
+      onUsage?.(usage);
+      return parseJson(text);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const { reason } = error;
+      const param = String(error.param ?? '');
+      // Een onderdeel dat dit model of abonnement niet kent: zonder dat opnieuw proberen.
+      if (reason === 'subscription_sharing_unsupported_capability' && tries < 2) {
+        if (options.reasoning && (param.startsWith('reasoning') || !options.format)) options.reasoning = false;
+        else if (options.format) options.format = false;
+        else throw error;
+        continue;
+      }
+      if (LIMIT_CODES.includes(reason)) throw fail('chatgptLimit');
+      if (NOT_ALLOWED_CODES.includes(reason) || error.status === 401 || error.status === 403) throw fail('chatgptNotConnected');
+      if (error.status >= 500 || reason === 'subscription_sharing_usage_unavailable') throw fail('chatgptOffline');
+      throw error;
+    }
+  }
+}
+
+module.exports = { start, getState, signIn, cancelSignIn, signOut, ask };

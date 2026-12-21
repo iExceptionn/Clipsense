@@ -82,7 +82,7 @@ async function ask(question) {
   }
 }
 
-async function askModel(model, { content, schema, signal, quality }) {
+async function askModel(model, { content, schema, signal, quality, onUsage }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   const executable = findExecutable();
   if (!executable) throw fail('claudeNotConnected');
@@ -100,6 +100,10 @@ async function askModel(model, { content, schema, signal, quality }) {
   // Elke regel is een bericht; het laatste met type result is het antwoord.
   const answer = output.toString('utf8').split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
     .findLast(({ type }) => type === 'result') ?? {};
+  if (answer.usage) {
+    const { input_tokens: input = 0, cache_read_input_tokens: read = 0, cache_creation_input_tokens: written = 0, output_tokens: output = 0 } = answer.usage;
+    onUsage?.({ input: input + read + written, output });
+  }
   if (answer.structured_output) return answer.structured_output;
   const text = String(answer.result ?? '');
   if (/limit/i.test(text)) throw fail('claudeLimit');

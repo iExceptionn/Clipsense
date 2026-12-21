@@ -4,6 +4,7 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const chatgpt = require('../chatgpt');
 const claude = require('../claude');
 const claudeCode = require('../claude-code');
 const { readJson, trash, writeJson } = require('../clipper/library');
@@ -21,17 +22,97 @@ const MAX_IMAGE_SIZE = 1600;
 const MAX_REPAIRS = 2;
 const REVIEW_FRAMES = 8;
 // Deze foutcodes hebben hier een eigen tekst; die van de Clipper gaan over zoeken.
-const ERRORS = { claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', ENOSPC: 'clipDiskFull' };
+const ERRORS = {
+  claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', chatgptLimit: 'animLimitChatgpt', chatgptNotConnected: 'animNotConnected',
+  chatgptOffline: 'animOffline', claudeOffline: 'animOffline', ENOSPC: 'clipDiskFull',
+};
 
 const projects = new Map();
 let picked = []; // Gekozen afbeeldingen voor de volgende animatie: { name, data }
-let current = null; // { id, controller, step, percent }
+let current = null; // { id, controller, step, percent, usage }
 let notify = () => {};
 
 const root = () => path.join(app.getPath('userData'), 'animations');
 const file = (id, name) => path.join(root(), id, name);
 const fail = (code) => Object.assign(new Error(code), { code });
-const ask = (question) => (settings.get().claudeMode === 'apiKey' ? claude.ask : claudeCode.ask)(question);
+const viaSubscription = () => settings.get().claudeMode !== 'apiKey';
+
+// ---------- Verbruik ----------
+// Per video: tokens per AI, en bij het Claude-abonnement hoeveel procent van de limieten erbij kwam.
+// Dat percentage is het verschil in /usage van voor en na, dus ander gebruik in die tijd telt mee.
+
+const emptyUsage = () => ({ tokens: { claude: 0, chatgpt: 0 }, limits: null });
+
+function limitsUsed(before, after) {
+  if (!before || !after) return null;
+  const used = (kind) => {
+    const [from, to] = [before, after].map(({ limits }) => limits.find((item) => item.kind === kind && item.model === null));
+    if (!from || !to) return null;
+    // Tussendoor vernieuwd: alles wat er nu staat, is erbij gekomen.
+    return from.resetsAt && to.resetsAt && to.resetsAt !== from.resetsAt ? to.percent : Math.max(0, to.percent - from.percent);
+  };
+  const result = { session: used('session'), week: used('week') };
+  return result.session === null && result.week === null ? null : result;
+}
+
+function usageTracker(job) {
+  let checking = null;
+  let again = false;
+  const before = viaSubscription() ? claudeCode.getUsage() : Promise.resolve(null);
+  const check = () => {
+    if (checking) {
+      again = true;
+      return checking;
+    }
+    checking = (async () => {
+      const [from, to] = await Promise.all([before, claudeCode.getUsage()]);
+      const limits = limitsUsed(from, to);
+      if (limits && current === job) {
+        job.usage.limits = limits;
+        sendProgress();
+      }
+    })().finally(() => {
+      checking = null;
+      if (again) {
+        again = false;
+        check();
+      }
+    });
+    return checking;
+  };
+  return {
+    add(engine, { input, output }) {
+      job.usage.tokens[engine] += input + output;
+      sendProgress();
+      if (engine === 'claude' && viaSubscription()) check();
+    },
+    finish: async () => {
+      if (!viaSubscription() || !job.usage.tokens.claude) return;
+      await checking;
+      await check();
+    },
+  };
+}
+
+const withUsage = (engine, question) => ({ ...question, onUsage: (usage) => current?.tracker.add(engine, usage) });
+const askClaude = (question) => (viaSubscription() ? claudeCode.ask : claude.ask)(withUsage('claude', question));
+
+// Met een gekoppeld ChatGPT-abonnement gaat de vraag naar ChatGPT, anders naar Claude. Lukt het
+// bij ChatGPT niet, dan neemt Claude het over als die gekoppeld is.
+async function ask(question) {
+  if (chatgpt.getState().status !== 'ready') return askClaude(question);
+  try {
+    return await chatgpt.ask(withUsage('chatgpt', question));
+  } catch (error) {
+    if (question.signal?.aborted) throw error;
+    console.error('Animatie via ChatGPT mislukt, Claude neemt het over:', error.message);
+    try {
+      return await askClaude(question);
+    } catch (fallback) {
+      throw fallback.code === 'claudeNotConnected' ? error : fallback;
+    }
+  }
+}
 
 const save = (project) => writeJson(file(project.id, 'project.json'), project);
 
@@ -59,20 +140,22 @@ function view(project) {
   return {
     id: project.id, title: project.title, format: project.format, duration: project.duration, status: project.status, error: project.error,
     request: project.request, current: project.current,
-    versions: project.versions.map(({ id, request }) => ({ id, request })),
+    versions: project.versions.map(({ id, request, usage }) => ({ id, request, usage: usage ?? null })),
     video: version && pathToFileURL(file(project.id, `${version.id}.mp4`)).href,
     thumbnail: version && pathToFileURL(file(project.id, `${version.id}.jpg`)).href,
-    progress: current?.id === project.id ? { step: current.step, percent: current.percent } : null,
+    progress: current?.id === project.id ? { step: current.step, percent: current.percent, usage: current.usage } : null,
   };
 }
 
 const list = () => [...projects.values()].sort((a, b) => b.createdAt - a.createdAt).map(view);
 const changed = () => notify({ type: 'changed' });
 
+const sendProgress = () => notify({ type: 'progress', id: current.id, progress: { step: current.step, percent: current.percent, usage: current.usage } });
+
 function progress(step, percent = null) {
   if (current.step === step && current.percent === percent) return;
   Object.assign(current, { step, percent });
-  notify({ type: 'progress', id: current.id, progress: { step, percent } });
+  sendProgress();
 }
 
 // ---------- Maken ----------
@@ -86,7 +169,7 @@ async function getFrames(code, spec) {
       const time = i === 0 ? 0.4 : (spec.duration * i) / (REVIEW_FRAMES - 1) - (i === REVIEW_FRAMES - 1 ? 0.1 : 0);
       frames.push({ time, image: await animation.frame(time, scale) });
     }
-    return frames;
+    return { frames, sound: await animation.sound() };
   } finally {
     animation.close();
   }
@@ -96,7 +179,7 @@ async function getFrames(code, spec) {
 async function makeWorking(code, spec, wish) {
   for (let repairs = 0; ; repairs++) {
     try {
-      return { code, frames: await getFrames(code, spec) };
+      return { code, ...(await getFrames(code, spec)) };
     } catch (error) {
       if (spec.signal.aborted || !(error instanceof recorder.AnimationError)) throw error;
       console.error('Animatie geeft een fout:', error.message.split('\n')[0]);
@@ -132,7 +215,7 @@ async function make(project, signal) {
   const answer = version
     ? await writer.change(ask, spec, request, fs.readFileSync(file(id, `${version.id}.js`), 'utf8'), earlier)
     : await writer.write(ask, spec, request);
-  const { code } = await reviewed(await makeWorking(answer.code, spec, request), spec, request);
+  const { code, sound } = await reviewed(await makeWorking(answer.code, spec, request), spec, request);
 
   progress('animTools');
   const programs = await tools.ffmpeg({ signal, onPercent: (percent) => progress('animTools', percent) }).catch((error) => {
@@ -144,19 +227,21 @@ async function make(project, signal) {
   fs.writeFileSync(file(id, `${name}.js`), code);
   const animation = await recorder.open({ ...spec, code });
   try {
-    await recorder.record(programs, animation, duration, file(id, `${name}.mp4`), { signal, onPercent: (percent) => progress('animRecord', percent) });
+    await recorder.record(programs, animation, duration, file(id, `${name}.mp4`), { sound, signal, onPercent: (percent) => progress('animRecord', percent) });
     fs.writeFileSync(file(id, `${name}.jpg`), await animation.frame(duration * 0.6, 320 / Math.max(...spec.size)));
   } finally {
     animation.close();
   }
-  project.versions.push({ id: name, request });
+  await current.tracker.finish();
+  project.versions.push({ id: name, request, usage: current.usage });
   project.current = name;
   project.title = String(answer.title || project.title).slice(0, 80);
 }
 
 async function start(project) {
   const controller = new AbortController();
-  current = { id: project.id, controller, step: null, percent: null };
+  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage() };
+  current.tracker = usageTracker(current);
   Object.assign(project, { status: 'working', error: null });
   save(project);
   const awake = powerSaveBlocker.start('prevent-app-suspension');

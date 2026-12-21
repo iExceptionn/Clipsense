@@ -33,7 +33,37 @@ const animatorPage = (() => {
     return entry;
   }
 
+  // Tokens per AI en, bij het Claude-abonnement, het deel van de limieten. Leeg als er niets bekend is.
+  function usageText(usage) {
+    if (!usage) return '';
+    const locale = state.language === 'nl' ? 'nl-NL' : 'en-US';
+    const percent = (value) => (value < 1 ? '<1' : String(Math.round(value)));
+    const parts = [['claude', 'Claude'], ['chatgpt', 'ChatGPT']]
+      .filter(([key]) => usage.tokens[key] > 0)
+      .map(([key, ai]) => t('animUsageTokens', { count: Math.round(usage.tokens[key]).toLocaleString(locale), ai }));
+    if (usage.limits?.session != null) parts.push(t('animUsageSession', { percent: percent(usage.limits.session) }));
+    if (usage.limits?.week != null) parts.push(t('animUsageWeek', { percent: percent(usage.limits.week) }));
+    return parts.join(' · ');
+  }
+
+  // Het gemiddelde van eerdere versies die met dezelfde AI zijn gemaakt, als schatting voor de volgende.
+  function averageUsage(engine) {
+    const known = items.flatMap(({ versions }) => versions.map(({ usage }) => usage)).filter((usage) => usage?.tokens[engine] > 0);
+    if (!known.length) return null;
+    const mean = (pick) => {
+      const values = known.map(pick).filter((value) => value != null);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    };
+    return {
+      tokens: { claude: 0, chatgpt: 0, [engine]: mean((usage) => usage.tokens[engine]) },
+      limits: engine === 'claude' ? { session: mean((usage) => usage.limits?.session), week: mean((usage) => usage.limits?.week) } : null,
+    };
+  }
+
   function renderForm() {
+    const average = usageText(averageUsage(state.chatgpt?.status === 'ready' ? 'chatgpt' : 'claude'));
+    $('anim-average').hidden = !average;
+    $('anim-average').textContent = average ? t('animUsageAverage', { usage: average }) : '';
     $('anim-examples').replaceChildren(...window.STRINGS[state.language].animExamples.map((example) => {
       const button = element('button', '', example);
       button.type = 'button';
@@ -52,6 +82,8 @@ const animatorPage = (() => {
     $('anim-step').textContent = stepName(progress);
     const [from, to] = RANGE[progress.step] ?? [0, 0];
     $('anim-progress').querySelector('.meter > i').style.width = `${from + ((to - from) * (progress.percent ?? 0)) / 100}%`;
+    const usage = usageText(progress.usage);
+    $('anim-usage').textContent = usage ? t('animUsageLive', { usage }) : t('animUsageNone');
   }
 
   function renderView() {
@@ -65,6 +97,9 @@ const animatorPage = (() => {
     if (item.video && video.src !== item.video) video.src = item.video;
     if (!item.video) video.removeAttribute('src');
     if (working) renderProgress(item);
+    const used = !working && usageText(item.versions.find(({ id }) => id === item.current)?.usage);
+    $('anim-used').hidden = !used;
+    $('anim-used').textContent = used ? t('animUsageDone', { usage: used }) : '';
     $('anim-failed').hidden = item.status !== 'error';
     $('anim-failed').querySelector('p').textContent = item.status === 'error' ? t(item.error) : '';
     $('anim-change').hidden = working || !item.video;
@@ -83,6 +118,10 @@ const animatorPage = (() => {
   }
 
   function render() {
+    // Met een gekoppeld ChatGPT-abonnement maakt ChatGPT de animatie, anders Claude.
+    const ai = state.chatgpt?.status === 'ready' ? 'ChatGPT' : 'Claude';
+    $('anim-beta').textContent = t('animBeta', { ai });
+    $('anim-cost').textContent = t('animCost', { ai });
     const item = open();
     if (!item) openId = null;
     $('anim-list').replaceChildren(...items.map(row));
