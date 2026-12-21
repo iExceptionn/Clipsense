@@ -2,6 +2,29 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.10.0',
+    date: '2026-12-21',
+    title: { en: 'Animations that talk', nl: 'Animaties die praten' },
+    changes: {
+      en: [
+        'Add an English voice-over to your animation. Six natural voices that run free on your own PC, no graphics card needed.',
+        'Captions that light up word by word, on or off as you like.',
+        'Change the voice-over, the voice or the captions afterwards without AI, so it costs no tokens.',
+        'Choose per animation whether ChatGPT or Claude makes it.',
+        'Animations use far fewer tokens: changes and reviews now only send what changes.',
+        'More for the AI to build with: 3D text, glow, depth of field, reflections and smooth camera shake.',
+      ],
+      nl: [
+        'Zet een Engelse voice-over onder je animatie. Zes natuurlijke stemmen die gratis op je eigen pc draaien, zonder videokaart.',
+        'Ondertitels die woord voor woord oplichten, aan of uit zoals jij wilt.',
+        'Pas de voice-over, de stem of de ondertitels achteraf aan zonder AI, dus zonder tokens.',
+        'Kies per animatie of ChatGPT of Claude hem maakt.',
+        'Animaties gebruiken veel minder tokens: bij aanpassen en nakijken gaat alleen nog mee wat verandert.',
+        'Meer bouwstenen voor de AI: 3D-tekst, gloed, scherptediepte, reflecties en soepele camerabewegingen.',
+      ],
+    },
+  },
+  {
     version: '0.9.0',
     date: '2026-12-21',
     title: { en: 'You decide how much AI helps, and post to TikTok', nl: 'Jij bepaalt hoeveel AI helpt, en plaats op TikTok' },

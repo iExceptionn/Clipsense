@@ -1,4 +1,4 @@
-// Animaties: Claude schrijft code, kijkt het resultaat na en Clipsense neemt het op als video.
+// Animaties: Claude of ChatGPT schrijft code, kijkt het resultaat na en Clipsense neemt het op als video, met een stem als dat gekozen is.
 const { app, dialog, ipcMain, nativeImage, powerSaveBlocker, shell } = require('electron');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
@@ -12,10 +12,16 @@ const media = require('../clipper/media');
 const tools = require('../clipper/tools');
 const settings = require('../settings');
 const recorder = require('./recorder');
+const voice = require('./voice');
 const writer = require('./writer');
 
 const DURATIONS = [5, 10, 20];
+// auto: ChatGPT als die gekoppeld is, anders Claude. Een eigen keuze wordt nooit stilletjes vervangen.
+const ENGINES = ['auto', 'chatgpt', 'claude'];
 const MAX_REQUEST = 4000;
+// Grenzen voor een voice-over die de gebruiker zelf aanpast.
+const MAX_LINES = 30;
+const MAX_LINE = 300;
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIZE = 1600;
 // Zo vaak mag Claude code verbeteren die een fout geeft.
@@ -23,13 +29,13 @@ const MAX_REPAIRS = 2;
 const REVIEW_FRAMES = 8;
 // Deze foutcodes hebben hier een eigen tekst; die van de Clipper gaan over zoeken.
 const ERRORS = {
-  claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', chatgptLimit: 'animLimitChatgpt', chatgptNotConnected: 'animNotConnected',
+  claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', chatgptLimit: 'animLimitChatgpt', chatgptNotConnected: 'animChatgptOff',
   chatgptOffline: 'animOffline', claudeOffline: 'animOffline', ENOSPC: 'clipDiskFull',
 };
 
 const projects = new Map();
 let picked = []; // Gekozen afbeeldingen voor de volgende animatie: { name, data }
-let current = null; // { id, controller, step, percent, usage }
+let current = null; // { id, controller, step, percent, usage, revoice }
 let notify = () => {};
 
 const root = () => path.join(app.getPath('userData'), 'animations');
@@ -107,6 +113,9 @@ const askClaude = (question) => (viaSubscription() ? claudeCode.ask : claude.ask
 // Met een gekoppeld ChatGPT-abonnement gaat de vraag naar ChatGPT, anders naar Claude. Lukt het
 // bij ChatGPT niet, dan neemt Claude het over als die gekoppeld is.
 async function ask(question) {
+  const choice = current?.choice ?? 'auto';
+  if (choice === 'claude') return askClaude(question);
+  if (choice === 'chatgpt') return chatgpt.ask(withUsage('chatgpt', question));
   if (chatgpt.getState().status !== 'ready') return askClaude(question);
   try {
     return await chatgpt.ask(withUsage('chatgpt', question));
@@ -146,8 +155,9 @@ function view(project) {
   const version = currentVersion(project);
   return {
     id: project.id, title: project.title, format: project.format, duration: project.duration, status: project.status, error: project.error,
-    request: project.request, current: project.current,
-    versions: project.versions.map(({ id, request, usage }) => ({ id, request, usage: usage ?? null })),
+    request: project.request, current: project.current, engine: project.engine ?? 'auto', voice: project.voice ?? null,
+    captions: Boolean(project.captions), narration: (version?.narration ?? []).map(({ text }) => text),
+    versions: project.versions.map(({ id, request, usage, revoiced }) => ({ id, request, usage: usage ?? null, revoiced: Boolean(revoiced) })),
     video: version && pathToFileURL(file(project.id, `${version.id}.mp4`)).href,
     thumbnail: version && pathToFileURL(file(project.id, `${version.id}.jpg`)).href,
     progress: current?.id === project.id ? { step: current.step, percent: current.percent, usage: current.usage, engine: current.engine } : null,
@@ -211,24 +221,68 @@ async function reviewed(working, spec, wish) {
   }
 }
 
+// Spreekt de voice-over in. Geeft null terug zonder stem, anders { file, lines } met de echte tijden.
+async function speak(project, narration, spec, name) {
+  if (!project.voice || !narration?.length) return null;
+  progress('animVoice');
+  try {
+    return await voice.speak(narration, project.voice, project.duration, {
+      signal: spec.signal, workDir: file(project.id, ''), target: file(project.id, `${name}.stem.wav`),
+      onPercent: (percent) => progress('animVoice', percent),
+    });
+  } catch (error) {
+    if (spec.signal.aborted) throw error;
+    console.error('Stem inspreken mislukt:', error.message);
+    throw fail('animVoiceFailed');
+  }
+}
+
+// Zelf aangepaste zinnen houden de begintijd van de zin die er eerst stond; nieuwe komen erachter.
+function ownNarration(lines, previous) {
+  let start = 0.4;
+  return lines.map((text, i) => {
+    start = previous[i]?.start ?? (i ? start + 1.5 : start);
+    return { start, text };
+  });
+}
+
 async function make(project, signal) {
-  const { id, duration, format, request } = project;
+  const { id, duration, format } = project;
   const { aiHelp } = settings.get();
   const imageFiles = Array.from({ length: project.images }, (_item, i) => file(id, `image-${i}.png`));
   const spec = {
     size: media.SIZES[format], duration, signal, imageFiles, images: imageFiles.length,
     imageData: imageFiles.map((name) => fs.readFileSync(name)), language: settings.get().language,
     quality: aiHelp === 'light' ? 'quick' : 'best',
+    voice: project.voice, captions: Boolean(project.voice && project.captions), narration: [],
   };
-  progress('animWrite');
   const version = currentVersion(project);
-  const earlier = project.versions.map((item) => item.request);
-  const answer = version
-    ? await writer.change(ask, spec, request, fs.readFileSync(file(id, `${version.id}.js`), 'utf8'), earlier)
-    : await writer.write(ask, spec, request);
-  const working = await makeWorking(answer.code, spec, request);
-  // Nakijken kost een extra vraag met beelden en code, dus alleen als de AI alles mag doen.
-  const { code, sound } = aiHelp === 'full' ? await reviewed(working, spec, request) : working;
+  spec.previousNarration = version?.narration ?? [];
+  const { revoice } = current;
+  const request = revoice ? version.request : project.request;
+  const name = randomUUID();
+  let answer;
+  let code;
+  let sound;
+  let spoken;
+  if (revoice) {
+    // Alleen stem en ondertitels: dezelfde code, geen vraag aan de AI.
+    answer = { title: project.title };
+    code = fs.readFileSync(file(id, `${version.id}.js`), 'utf8');
+    spoken = await speak(project, ownNarration(revoice, spec.previousNarration), spec, name);
+    spec.narration = spoken?.lines ?? [];
+  } else {
+    progress('animWrite');
+    const earlier = project.versions.map((item) => item.request);
+    answer = version
+      ? await writer.change(ask, spec, request, fs.readFileSync(file(id, `${version.id}.js`), 'utf8'), earlier)
+      : await writer.write(ask, spec, request);
+    spoken = await speak(project, answer.narration ?? spec.previousNarration, spec, name);
+    spec.narration = spoken?.lines ?? [];
+    const working = await makeWorking(answer.code, spec, request);
+    // Nakijken kost een extra vraag met beelden en code, dus alleen als de AI alles mag doen.
+    ({ code, sound } = aiHelp === 'full' ? await reviewed(working, spec, request) : working);
+  }
 
   progress('animTools');
   const programs = await tools.ffmpeg({ signal, onPercent: (percent) => progress('animTools', percent) }).catch((error) => {
@@ -236,24 +290,31 @@ async function make(project, signal) {
     throw signal.aborted ? error : fail('clipToolsFailed');
   });
   progress('animRecord', 0);
-  const name = randomUUID();
   fs.writeFileSync(file(id, `${name}.js`), code);
   const animation = await recorder.open({ ...spec, code });
   try {
-    await recorder.record(programs, animation, duration, file(id, `${name}.mp4`), { sound, signal, onPercent: (percent) => progress('animRecord', percent) });
+    if (revoice) sound = await animation.sound();
+    await recorder.record(programs, animation, duration, file(id, `${name}.mp4`), {
+      sound, voice: spoken?.file ?? null, signal, onPercent: (percent) => progress('animRecord', percent),
+    });
     fs.writeFileSync(file(id, `${name}.jpg`), await animation.frame(duration * 0.6, 320 / Math.max(...spec.size)));
   } finally {
     animation.close();
+    if (spoken) fs.rmSync(spoken.file, { force: true });
   }
   await current.tracker.finish();
-  project.versions.push({ id: name, request, usage: current.usage });
+  project.versions.push({
+    id: name, request, usage: current.usage, ...(spoken && { narration: spoken.lines }), ...(revoice && { revoiced: true }),
+  });
   project.current = name;
   project.title = String(answer.title || project.title).slice(0, 80);
 }
 
-async function start(project) {
+async function start(project, revoice = null) {
   const controller = new AbortController();
-  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage(), engine: chatgpt.getState().status === 'ready' ? 'chatgpt' : 'claude' };
+  const choice = ENGINES.includes(project.engine) ? project.engine : 'auto';
+  const engine = choice === 'auto' ? (chatgpt.getState().status === 'ready' ? 'chatgpt' : 'claude') : choice;
+  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage(), choice, engine, revoice };
   current.tracker = usageTracker(current);
   Object.assign(project, { status: 'working', error: null });
   save(project);
@@ -262,7 +323,7 @@ async function start(project) {
     changed();
     await make(project, controller.signal);
     project.status = 'ready';
-    project.request = '';
+    if (!revoice) project.request = '';
   } catch (error) {
     project.status = 'error';
     const known = /^(claude|clip|anim)/.test(error.code ?? '');
@@ -280,16 +341,18 @@ async function start(project) {
 
 const cleanRequest = (value) => String(value ?? '').trim().slice(0, MAX_REQUEST);
 
-function create(value, { format, duration } = {}) {
+function create(value, { format, duration, engine, voice: voiceId, captions = true } = {}) {
   const request = cleanRequest(value);
   if (!request) return { error: 'animNoRequest' };
   if (settings.get().aiHelp === 'local') return { error: 'animLocal' };
   if (current) return { error: 'animBusy' };
+  if (engine === 'chatgpt' && chatgpt.getState().status !== 'ready') return { error: 'animChatgptOff' };
   const id = randomUUID();
   const project = {
     id, request, title: request.split('\n')[0].slice(0, 60),
     format: format in media.SIZES ? format : '9:16', duration: DURATIONS.includes(duration) ? duration : 10,
     images: picked.length, status: 'working', error: null, versions: [], current: null, createdAt: Date.now(),
+    engine: ENGINES.includes(engine) ? engine : 'auto', voice: voice.find(voiceId)?.id ?? null, captions: captions !== false,
   };
   fs.mkdirSync(file(id, ''), { recursive: true });
   picked.forEach(({ data }, i) => fs.writeFileSync(file(id, `image-${i}.png`), data));
@@ -306,8 +369,24 @@ function change(id, value) {
   if (!request) return 'animNoRequest';
   if (settings.get().aiHelp === 'local') return 'animLocal';
   if (current) return 'animBusy';
+  if (project.engine === 'chatgpt' && chatgpt.getState().status !== 'ready') return 'animChatgptOff';
   project.request = request;
   start(project);
+  return null;
+}
+
+// Neemt de huidige versie opnieuw op met een andere stem, tekst of ondertitels. Zonder AI, dus zonder tokens.
+function revoice(id, { lines, voice: voiceId, captions } = {}) {
+  const project = get(id);
+  if (current) return 'animBusy';
+  const version = currentVersion(project);
+  if (!version) return 'clipExportFailed';
+  const chosen = voiceId ? voice.find(voiceId)?.id : null;
+  if (voiceId && !chosen) return 'animVoiceFailed';
+  const clean = (Array.isArray(lines) ? lines : []).map((line) => String(line ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE)).filter(Boolean).slice(0, MAX_LINES);
+  if (chosen && !clean.length) return 'animRevoiceNoText';
+  Object.assign(project, { voice: chosen, captions: captions !== false });
+  start(project, chosen ? clean : []);
   return null;
 }
 
@@ -365,6 +444,22 @@ async function remove(id) {
   return null;
 }
 
+// Een kort voorbeeld van een stem. De eerste keer wordt het stemmodel opgehaald; de voortgang gaat als event mee.
+async function voiceSample(id) {
+  if (!voice.find(id)) return { error: 'animVoiceFailed' };
+  try {
+    const dir = path.join(app.getPath('userData'), 'voices');
+    fs.mkdirSync(dir, { recursive: true });
+    const target = await voice.sample(id, { workDir: dir, onPercent: (percent) => notify({ type: 'voice-download', percent }) });
+    return { error: null, url: `${pathToFileURL(target).href}?${Date.now()}` };
+  } catch (error) {
+    console.error('Stemvoorbeeld mislukt:', error.message);
+    return { error: 'animVoiceFailed' };
+  } finally {
+    notify({ type: 'voice-download', percent: null });
+  }
+}
+
 module.exports = {
   start(getWindow) {
     load();
@@ -376,12 +471,15 @@ module.exports = {
     handle('list', list);
     handle('create', create);
     handle('change', change);
+    handle('revoice', revoice);
     handle('choose', choose);
     handle('cancel', (id) => { if (current?.id === id) current.controller.abort(); });
     handle('pick-images', () => pickImages(getWindow()));
     handle('clear-images', () => { picked = []; });
     handle('save', saveVideo);
     handle('remove', remove);
+    handle('voices', () => voice.VOICES.map(({ id, name, accent, gender }) => ({ id, name, accent, gender })));
+    handle('voice-sample', voiceSample);
   },
   stop: () => current?.controller.abort(),
 };

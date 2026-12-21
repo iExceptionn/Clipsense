@@ -1,6 +1,6 @@
 # Overdracht: verder werken aan Clipsense
 
-Voor de Claude die hier verdergaat. Stand van 21 december 2026: samengevoegd in `main` en uitgebracht als 0.9.0.
+Voor de Claude die hier verdergaat. Stand van 21 december 2026: 0.9.1 is uitgebracht, 0.10.0 (stemmen, ondertitels, minder tokens) staat klaar.
 
 ## Starten
 
@@ -12,6 +12,14 @@ Node.js LTS, dan `npm install` en `npm start`. Als Electron zelf ontbreekt: `nod
 - **AI-hulp op het profiel**: helemaal lokaal, licht, zwaar of volledig door AI, plus de keuze van het Claude- en ChatGPT-model (`src/ai-settings.js`, `src/settings.js`, `src/clipper/moments.js`, `src/animator/`).
 - **Proef met gratis lokale AI** via Ollama voor titels, standaard uit (`src/local-ai/`, zie de README daar).
 - **Uploaden naar TikTok** (`src/upload/`, zie de README daar). Clipsense vult de uploadpagina in Chrome of Edge in (keuze op het profiel), de gebruiker klikt zelf op Plaatsen. Gebruikt `playwright-core`.
+
+### Animaties (0.10.0)
+
+- **Stem**: Kokoro via `sherpa-onnx-node` (Apache 2.0), op de processor. Het model (132 MB) komt bij eerste gebruik in `userData/tools/kokoro` (`src/clipper/tools.js`). In Electron moet `generateAsync` `enableExternalBuffer: false` krijgen, en een lege extra woordenlijst laat de stem na één woord stoppen (`src/animator/voice.js`). De addon staat via `asarUnpack` buiten `app.asar`.
+- **Ondertitels** tekent `src/animator/stage/stage.js` zelf boven op de animatie. De plek moet gelijk blijven aan `captionBand` in `writer.js`.
+- **Opnieuw opnemen zonder AI** (`revoice` in `src/animator/index.js`): dezelfde code, nieuwe tekst, stem of ondertitels.
+- **Minder tokens**: de regels gaan als systeemprompt mee (bij Claude Code via `--system-prompt-file`, dat vervangt de grote prompt van Claude Code). Aanpassen, repareren en nakijken geven `edits` (zoeken/vervangen) terug; passen die niet, dan wordt één keer de hele module gevraagd.
+- **Bouwstenen**: `kit` en `addons` in `stage.js`. electron-builder laat mappen met de naam `examples` in node_modules altijd weg, daarom komen de addons via een FileSet in `three-addons/`. Het 3D-lettertype maak je met `scripts/make-font3d.py`.
 
 `src/local-ai/` en `src/upload/` zijn weg te halen door de map te verwijderen. De koppelregels staan bij `PROEF` en `UPLOAD` in `src/main.js`, `src/preload.js` en `src/index.html`.
 

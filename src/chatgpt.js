@@ -427,16 +427,16 @@ function parseJson(text) {
 }
 
 // Stelt een vraag met het ChatGPT-abonnement, in dezelfde vorm als claude.ask.
-async function ask({ content, schema, signal, quality, onUsage }) {
+async function ask({ system, content, schema, signal, quality, onUsage }) {
   const token = await accessToken();
   const model = await chooseModel(token, signal);
   const options = { format: true, reasoning: quality !== 'quick' };
   for (let tries = 0; ; tries++) {
     const body = {
       model, stream: true, store: false,
-      instructions: options.format
+      instructions: (system ? `${system}\n\n` : '') + (options.format
         ? 'Answer with JSON in the requested format.'
-        : `Answer with only one JSON object that matches this JSON schema, without any other text:\n${JSON.stringify(schema)}`,
+        : `Answer with only one JSON object that matches this JSON schema, without any other text:\n${JSON.stringify(schema)}`),
       input: [{ type: 'message', role: 'user', content: toInput(content) }],
       ...(options.format && { text: { format: { type: 'json_schema', name: 'answer', schema, strict: true } } }),
       ...(options.reasoning && { reasoning: { effort: 'high' } }),

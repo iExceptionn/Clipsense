@@ -86,20 +86,27 @@ async function ask(question) {
   }
 }
 
-async function askModel(model, { content, schema, signal, quality, onUsage }) {
+async function askModel(model, { system, content, schema, signal, quality, onUsage }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   const executable = findExecutable();
   if (!executable) throw fail('claudeNotConnected');
+  // Een eigen systeemprompt vervangt die van Claude Code: die is voor programmeren en kost bij elke beurt duizenden tokens.
+  // Via een bestand, want een opdrachtregel heeft een maximale lengte.
+  const systemFile = system ? path.join(os.tmpdir(), `clipsense-system-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`) : null;
   let output;
   try {
+    if (systemFile) fs.writeFileSync(systemFile, system);
     output = await run(executable, [
       '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), '--model', model,
       ...(quality === 'quick' ? [] : ['--effort', 'high']),
+      ...(systemFile ? ['--system-prompt-file', systemFile] : []),
       ...ISOLATED,
     ], { input: `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`, signal, env: subscriptionEnv(), cwd: os.tmpdir() });
   } catch (error) {
     if (signal?.aborted || !error.stdout?.length) throw error;
     output = error.stdout;
+  } finally {
+    if (systemFile) fs.rmSync(systemFile, { force: true });
   }
   // Elke regel is een bericht; het laatste met type result is het antwoord.
   const answer = output.toString('utf8').split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))

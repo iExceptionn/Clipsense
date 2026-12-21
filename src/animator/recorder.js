@@ -13,6 +13,10 @@ const SOUND_TIMEOUT_MS = 60_000;
 const LOAD_TIMEOUT_MS = 60_000;
 const FRAME_TIMEOUT_MS = 20_000;
 const THREE_DIR = path.dirname(require.resolve('three'));
+// De addons van three.js die de animatie krijgt. Ze importeren 'three'; dat wordt hier de eigen kopie.
+// In de geïnstalleerde app staan ze in three-addons (zie electron-builder.config.js).
+const ADDONS_DIR = [path.join(__dirname, '..', '..', 'three-addons'), path.join(THREE_DIR, '..', 'examples', 'jsm')].find((dir) => fs.existsSync(dir));
+const FONT_DIR = path.join(__dirname, '..', 'fonts');
 const FILES = {
   'index.html': path.join(__dirname, 'stage', 'index.html'),
   'stage.js': path.join(__dirname, 'stage', 'stage.js'),
@@ -44,6 +48,19 @@ function withTimeout(promise, milliseconds, signal) {
 
 // De code komt van een taalmodel en wordt dus niet vertrouwd: een eigen sessie in het geheugen,
 // zonder internet, bestanden, rechten of toegang tot de rest van Clipsense.
+// Een bestand onder addons/, alleen binnen de map van de addons.
+function addon(name) {
+  const target = path.resolve(ADDONS_DIR, name.slice('addons/'.length));
+  if (!target.startsWith(ADDONS_DIR + path.sep) || path.extname(target) !== '.js' || !fs.existsSync(target)) return null;
+  return fs.readFileSync(target, 'utf8').replace(/from ['"]three['"]/g, "from '/three.module.js'");
+}
+
+// De 3D-lettertypen als module, want fetch mag niet in het venster.
+const font3d = (name) => {
+  const weight = name.match(/^font3d-(regular|bold)\.js$/)?.[1];
+  return weight ? `export default ${fs.readFileSync(path.join(FONT_DIR, `archivo-3d-${weight}.json`), 'utf8')};` : null;
+};
+
 function createSession(code, imageFiles) {
   const partition = session.fromPartition(`animation-${randomUUID()}`);
   partition.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -53,8 +70,9 @@ function createSession(code, imageFiles) {
     const name = new URL(request.url).pathname.slice(1);
     const image = name.match(/^image-(\d+)\.png$/);
     const file = image ? imageFiles[Number(image[1])] : Object.hasOwn(FILES, name) ? FILES[name] : null;
-    if (name !== 'animation.js' && !file) return new Response(null, { status: 404 });
-    return new Response(name === 'animation.js' ? code : fs.readFileSync(file), {
+    const generated = name === 'animation.js' ? code : name.startsWith('addons/') ? addon(name) : font3d(name);
+    if (generated == null && !file) return new Response(null, { status: 404 });
+    return new Response(generated ?? fs.readFileSync(file), {
       headers: { 'content-type': TYPES[path.extname(name)], 'content-security-policy': POLICY },
     });
   });
@@ -62,7 +80,7 @@ function createSession(code, imageFiles) {
 }
 
 // Opent een animatie. Geeft functies terug om beelden te pakken; sluit hem altijd met close.
-async function open({ code, size: [width, height], duration, imageFiles, signal }) {
+async function open({ code, size: [width, height], duration, imageFiles, narration = [], captions = false, signal }) {
   const window = new BrowserWindow({
     show: false, width, height, useContentSize: true, frame: false, skipTaskbar: true,
     webPreferences: {
@@ -97,7 +115,7 @@ async function open({ code, size: [width, height], duration, imageFiles, signal 
     webContents.on('will-navigate', (event) => event.preventDefault());
     webContents.debugger.attach();
     await webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    await call(`window.prepare(${JSON.stringify({ width, height, duration, imageCount: imageFiles.length })})`, LOAD_TIMEOUT_MS);
+    await call(`window.prepare(${JSON.stringify({ width, height, duration, imageCount: imageFiles.length, narration, captions })})`, LOAD_TIMEOUT_MS);
   } catch (error) {
     close();
     throw error;
@@ -119,8 +137,24 @@ async function open({ code, size: [width, height], duration, imageFiles, signal 
   return { frame, sound, close };
 }
 
-// sound is ruwe 16-bits stereo op 48 kHz, of null voor een video zonder geluid.
-async function record({ ffmpeg }, animation, duration, target, { sound, signal, onPercent }) {
+// Het geluid onder de video: muziek en effecten, een stem, of allebei. De muziek gaat zachter als de stem praat.
+function audioArgs(sound, voice, duration) {
+  if (!sound && !voice) return [];
+  const loud = 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000';
+  const voiceInput = sound ? 2 : 1;
+  let graph;
+  if (sound && voice) {
+    graph = `[${voiceInput}:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[key][talk];`
+      + `[1:a]volume=0.7[music];[music][key]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=450[ducked];`
+      + `[ducked][talk]amix=inputs=2:duration=first:normalize=0,${loud}[a]`;
+  } else if (voice) {
+    graph = `[${voiceInput}:a]aresample=48000,aformat=channel_layouts=stereo,apad,${loud}[a]`;
+  } else graph = `[1:a]${loud}[a]`;
+  return ['-filter_complex', graph, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-t', String(duration)];
+}
+
+// sound is ruwe 16-bits stereo op 48 kHz, of null voor een video zonder geluid. voice is een WAV-bestand of null.
+async function record({ ffmpeg }, animation, duration, target, { sound, voice, signal, onPercent }) {
   const count = Math.round(duration * FPS);
   const temp = `${target}.bezig.mp4`;
   const soundFile = `${target}.geluid.raw`;
@@ -128,11 +162,12 @@ async function record({ ffmpeg }, animation, duration, target, { sound, signal, 
     if (sound) fs.writeFileSync(soundFile, sound);
     await run(ffmpeg, [
       '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
-      ...(sound ? ['-f', 's16le', '-ar', String(SAMPLE_RATE), '-ac', '2', '-i', soundFile, '-map', '0:v', '-map', '1:a'] : []),
+      ...(sound ? ['-f', 's16le', '-ar', String(SAMPLE_RATE), '-ac', '2', '-i', soundFile] : []),
+      ...(voice ? ['-i', voice] : []),
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
       // Even hard als andere video's op sociale media, zonder dat pieken vervormen.
-      ...(sound ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-c:a', 'aac', '-b:a', '192k', '-t', String(duration)] : []),
+      ...audioArgs(sound, voice, duration),
       '-movflags', '+faststart', temp,
     ], {
       signal,

@@ -51,3 +51,21 @@
   #anim-screen:not(:has(> :not([hidden]))) { display: none; }
   #anim-side { border-left: 0; overflow: visible; }
 }
+
+/* Vinkje, bijvoorbeeld voor ondertitels */
+#animator .check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; font-weight: 600; cursor: pointer; }
+#animator .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--hit); }
+#anim-captions-row { margin-top: 4px; }
+
+/* Stem en ondertitels achteraf aanpassen */
+#anim-revoice { border-radius: 12px; background: var(--raised); }
+#anim-revoice summary { padding: 10px 14px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+#anim-revoice summary:hover { background: var(--hover); }
+#anim-revoice[open] { display: grid; gap: 10px; padding-bottom: 14px; }
+#anim-revoice > :not(summary) { margin: 0 14px; }
+#anim-revoice .row { flex-wrap: wrap; gap: 8px 14px; }
+#anim-revoice select { flex: 1 1 100%; min-width: 0; }
+#anim-revoice .legend { margin-bottom: -4px; }
+#anim-revoice :is(textarea, select) { background: var(--bg); }
+#anim-re-lines { width: auto; font-size: 14px; }
+#anim-side #anim-revoice .row button { flex: initial; }

@@ -64,7 +64,7 @@ function disconnect() {
 }
 
 // Stelt Claude een vraag en geeft het antwoord terug in de vorm van het schema.
-async function ask({ content, schema, signal, quality, onUsage, maxTokens = 32_000 }) {
+async function ask({ system, content, schema, signal, quality, onUsage, maxTokens = 32_000 }) {
   const fail = (code) => Object.assign(new Error(code), { code });
   if (!apiKey) throw fail('claudeNotConnected');
   const model = MODELS[settings.get().claudeModel];
@@ -77,6 +77,8 @@ async function ask({ content, schema, signal, quality, onUsage, maxTokens = 32_0
       output_config: { effort: quality === 'quick' ? 'medium' : 'high', format: { type: 'json_schema', schema } },
       // Weigert het veiligheidsfilter onterecht, dan neemt een ander model de vraag over. Haiku kent dat niet.
       ...(model !== MODELS.haiku && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
+      // De regels blijven binnen een opdracht gelijk; uit de cache zijn ze goedkoper.
+      ...(system && { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] }),
       messages: [{ role: 'user', content }],
     }, { signal }).finalMessage();
   } catch (error) {

@@ -3,10 +3,15 @@ const animatorPage = (() => {
   const animator = api.animator;
   const video = $('anim-video');
   // Deel van de voortgangsbalk waarop elke stap begint en eindigt.
-  const RANGE = { animWrite: [5, 50], animReview: [50, 80], animTools: [80, 82], animRecord: [82, 100] };
+  const RANGE = { animWrite: [3, 42], animVoice: [42, 50], animReview: [50, 78], animTools: [78, 80], animRecord: [80, 100] };
+  const sample = $('anim-sample');
+  let voices = [];
+  let listening = false;
   let items = [];
   let openId = null;
   let images = [];
+  // Voor welke versie de velden van de voice-over zijn ingevuld, zodat typen niet wordt overschreven.
+  let revoiceFor = null;
 
   const open = () => items.find(({ id }) => id === openId) ?? null;
   const checked = (name) => document.querySelector(`[name=${name}]:checked`).value;
@@ -64,7 +69,7 @@ const animatorPage = (() => {
   }
 
   function renderForm() {
-    const average = usageText(averageUsage(state.chatgpt?.status === 'ready' ? 'chatgpt' : 'claude'));
+    const average = usageText(averageUsage(nextEngine()));
     $('anim-average').hidden = !average;
     $('anim-average').textContent = average ? t('animUsageAverage', { usage: average }) : '';
     $('anim-examples').replaceChildren(...window.STRINGS[state.language].animExamples.map((example) => {
@@ -108,12 +113,13 @@ const animatorPage = (() => {
     $('anim-failed').querySelector('p').textContent = item.status === 'error' ? t(item.error) : '';
     $('anim-change').hidden = working || !item.video;
     $('anim-versions').hidden = working || item.versions.length < 2;
-    $('anim-versions').querySelector('.segments').replaceChildren(...item.versions.map(({ id, request }, i) => {
+    renderRevoice(item, working);
+    $('anim-versions').querySelector('.segments').replaceChildren(...item.versions.map(({ id, request, revoiced }, i) => {
       const label = element('label');
       const input = element('input');
       Object.assign(input, { type: 'radio', name: 'anim-version', checked: id === item.current });
       input.onchange = () => animator.choose(item.id, id);
-      label.title = request;
+      label.title = revoiced ? `${request} (${t('animRevoiced')})` : request;
       label.append(input, element('span', '', String(i + 1)));
       return label;
     }));
@@ -121,9 +127,58 @@ const animatorPage = (() => {
     $('anim-remove').hidden = working;
   }
 
+  // Stem, tekst en ondertitels van de huidige versie, om zonder AI opnieuw op te nemen.
+  function renderRevoice(item, working) {
+    const panel = $('anim-revoice');
+    panel.hidden = working || !item.video;
+    const key = `${item.id}/${item.current}/${voices.length}/${state.language}`;
+    if (panel.hidden || revoiceFor === key) return;
+    revoiceFor = key;
+    $('anim-re-voice').replaceChildren(...voiceOptions());
+    $('anim-re-voice').value = voices.some(({ id }) => id === item.voice) ? item.voice : '';
+    $('anim-re-captions').checked = item.voice ? item.captions : true;
+    $('anim-re-lines').value = item.narration.join('\n');
+    renderRevoiceFields();
+  }
+  function renderRevoiceFields() {
+    const voiced = Boolean($('anim-re-voice').value);
+    $('anim-re-captions').disabled = !voiced;
+    $('anim-re-lines').disabled = !voiced;
+  }
+
+  const voiceOptions = () => [
+    Object.assign(element('option', '', t('animVoiceNone')), { value: '' }),
+    ...voices.map(({ id, name, accent, gender }) => Object.assign(
+      element('option', '', `${name} (${t(accent === 'us' ? 'animVoiceUs' : 'animVoiceGb')}, ${t(gender === 'f' ? 'animVoiceFemale' : 'animVoiceMale')})`),
+      { value: id },
+    )),
+  ];
+
+  // De AI die de volgende animatie maakt: de keuze, of bij automatisch ChatGPT als die gekoppeld is.
+  function nextEngine() {
+    const choice = $('anim-engine').value;
+    return choice === 'auto' ? (state.chatgpt?.status === 'ready' ? 'chatgpt' : 'claude') : choice;
+  }
+
+  function renderChoices() {
+    if (!state) return;
+    const ready = state.chatgpt?.status === 'ready';
+    const engine = $('anim-engine');
+    engine.querySelector('[value=chatgpt]').disabled = !ready;
+    if (engine.value === 'chatgpt' && !ready) engine.value = 'auto';
+    const chosen = $('anim-voice').value;
+    $('anim-voice').replaceChildren(...voiceOptions());
+    $('anim-voice').value = voices.some(({ id }) => id === chosen) ? chosen : '';
+    $('anim-captions-row').hidden = !$('anim-voice').value;
+    $('anim-listen').disabled = listening || !$('anim-voice').value;
+    if (!listening) $('anim-listen').textContent = t('animListen');
+    $('anim-voice-hint').textContent = $('anim-voice').value ? t('animVoiceHint') : '';
+    engine.title = t('animEngineHint');
+  }
+
   function render() {
-    // Met een gekoppeld ChatGPT-abonnement maakt ChatGPT de animatie, anders Claude.
-    const ai = state.chatgpt?.status === 'ready' ? 'ChatGPT' : 'Claude';
+    renderChoices();
+    const ai = AI_NAMES[nextEngine()];
     $('anim-beta').textContent = t('animBeta', { ai });
     $('anim-cost').textContent = state.aiHelp === 'local' ? t('animLocal') : t('animCost', { ai });
     const level = state.aiHelp[0].toUpperCase() + state.aiHelp.slice(1);
@@ -161,7 +216,14 @@ const animatorPage = (() => {
   };
   $('anim-form').onsubmit = async (event) => {
     event.preventDefault();
-    const { error, id } = await animator.create($('anim-request').value, { format: checked('anim-format'), duration: Number(checked('anim-length')) });
+    const options = {
+      format: checked('anim-format'), duration: Number(checked('anim-length')), engine: $('anim-engine').value,
+      voice: $('anim-voice').value || null, captions: $('anim-captions').checked,
+    };
+    localStorage.setItem('animEngine', options.engine);
+    localStorage.setItem('animVoice', options.voice ?? '');
+    localStorage.setItem('animCaptions', options.captions ? '1' : '0');
+    const { error, id } = await animator.create($('anim-request').value, options);
     $('anim-form-error').textContent = error ? t(error) : '';
     if (error) return;
     $('anim-request').value = '';
@@ -192,6 +254,14 @@ const animatorPage = (() => {
     else $('anim-error').textContent = t('animNoRequest');
   };
   $('anim-failed').querySelector('button').onclick = () => change('');
+  $('anim-re-voice').onchange = renderRevoiceFields;
+  $('anim-re-go').onclick = async () => {
+    const error = await animator.revoice(openId, {
+      voice: $('anim-re-voice').value || null, captions: $('anim-re-captions').checked, lines: $('anim-re-lines').value.split('\n'),
+    });
+    $('anim-error').textContent = error ? t(error) : '';
+    if (!error) revoiceFor = null;
+  };
   $('anim-cancel').onclick = () => animator.cancel(openId);
   $('anim-save').onclick = async () => {
     const { error } = await animator.save(openId);
@@ -213,8 +283,39 @@ const animatorPage = (() => {
     if (openId) $('anim-error').textContent = error ? t(error) : '';
   };
 
+  // De keuzes van de vorige keer blijven staan.
+  $('anim-engine').value = localStorage.getItem('animEngine') ?? 'auto';
+  $('anim-captions').checked = localStorage.getItem('animCaptions') !== '0';
+  $('anim-engine').onchange = render;
+  $('anim-voice').onchange = () => {
+    sample.pause();
+    renderChoices();
+  };
+  animator.voices().then((list) => {
+    voices = list;
+    renderChoices();
+    $('anim-voice').value = voices.some(({ id }) => id === localStorage.getItem('animVoice')) ? localStorage.getItem('animVoice') : '';
+    renderChoices();
+  });
+
+  $('anim-listen').onclick = async () => {
+    listening = true;
+    renderChoices();
+    $('anim-listen').textContent = t('animListenLoading');
+    const { error, url } = await animator.voiceSample($('anim-voice').value);
+    listening = false;
+    renderChoices();
+    $('anim-form-error').textContent = error ? t(error) : '';
+    if (url) {
+      sample.src = url;
+      sample.play();
+    }
+  };
+
   animator.onEvent((event) => {
-    if (event.type === 'progress') {
+    if (event.type === 'voice-download') {
+      if (listening && event.percent != null) $('anim-listen').textContent = t('animListenDownload', { percent: event.percent });
+    } else if (event.type === 'progress') {
       const item = items.find(({ id }) => id === event.id);
       if (!item) return;
       item.progress = event.progress;

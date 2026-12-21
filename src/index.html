@@ -269,6 +269,24 @@
                 <label><input type="radio" name="anim-length" value="10" checked><span>10 sec</span></label>
                 <label><input type="radio" name="anim-length" value="20"><span>20 sec</span></label>
               </div>
+              <div class="mode">
+                <label class="legend" for="anim-engine" data-t="animEngine"></label>
+                <select id="anim-engine">
+                  <option value="auto" data-t="animEngineAuto"></option>
+                  <option value="chatgpt">ChatGPT</option>
+                  <option value="claude">Claude</option>
+                </select>
+              </div>
+              <div class="mode">
+                <label class="legend" for="anim-voice" data-t="animVoice"></label>
+                <div class="row">
+                  <select id="anim-voice"></select>
+                  <button id="anim-listen" type="button" data-t="animListen"></button>
+                </div>
+                <label id="anim-captions-row" class="check"><input type="checkbox" id="anim-captions" checked><span data-t="animCaptions"></span></label>
+                <p id="anim-voice-hint" class="note"></p>
+                <audio id="anim-sample" hidden></audio>
+              </div>
               <div class="mode" role="radiogroup" aria-labelledby="anim-help-label">
                 <span id="anim-help-label" class="legend" data-t="aiTitle"></span>
                 <div class="segments">
@@ -319,6 +337,17 @@
             <textarea id="anim-wish" rows="3" maxlength="4000"></textarea>
             <button type="submit" data-t="animChange"></button>
           </form>
+          <details id="anim-revoice">
+            <summary data-t="animRevoiceTitle"></summary>
+            <p class="note" data-t="animRevoiceHint"></p>
+            <div class="row">
+              <select id="anim-re-voice" aria-label="Voice"></select>
+              <label class="check"><input type="checkbox" id="anim-re-captions"><span data-t="animCaptions"></span></label>
+            </div>
+            <label for="anim-re-lines" class="legend" data-t="animRevoiceLines"></label>
+            <textarea id="anim-re-lines" rows="5" maxlength="9000"></textarea>
+            <button id="anim-re-go" type="button" data-t="animRevoice"></button>
+          </details>
           <div id="anim-versions">
             <span class="legend" data-t="animVersions"></span>
             <div class="segments"></div>
