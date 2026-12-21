@@ -1,4 +1,4 @@
-// Uploaden naar TikTok: accounts, goedgekeurde video's en de wachtrij. Alles hiervan staat in deze map; zie README.md.
+// Uploaden naar TikTok en YouTube: accounts, goedgekeurde video's en de wachtrij. Alles hiervan staat in deze map; zie README.md.
 const { app, ipcMain } = require('electron');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
@@ -6,7 +6,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { readJson, writeJson } = require('../clipper/library');
 const settings = require('../settings');
-const tiktok = require('./tiktok');
+const browser = require('./browser');
+const PLATFORMS = { tiktok: require('./tiktok'), youtube: require('./youtube') };
 
 const MAX_VIDEOS = 60;
 const MAX_CAPTION = 2200;
@@ -15,7 +16,8 @@ const MAX_HISTORY = 200;
 // Gedownloade bronvideo's zijn niet van de gebruiker zelf; die horen niet in de lijst.
 const SOURCES = "Clipsense bronvideo's";
 
-// accounts: { id, name }. uploads: { id, file, fileAt, title, account, accountName, caption, status, detail, at }
+// accounts: { id, name, platform }. uploads: { id, file, fileAt, title, account, accountName, platform, caption, status, detail, at }
+// platform: tiktok | youtube; oudere accounts zonder platform zijn van TikTok.
 // status: queued | uploading | waiting | done | failed | closed
 let store = { accounts: [], uploads: [] };
 let running = null;
@@ -25,8 +27,9 @@ let notify = () => {};
 const root = () => path.join(app.getPath('userData'), 'upload');
 // Elke browser heeft eigen profielen; een inlog in Edge geldt dus niet in Chrome. Edge staat nog op de oude plek.
 const profileOf = (id, browser) => path.join(root(), browser === 'edge' ? 'profiles' : `profiles-${browser}`, id);
-const profile = (id) => profileOf(id, tiktok.chosenBrowser().name);
+const profile = (id) => profileOf(id, browser.chosenBrowser().name);
 const account = (id) => store.accounts.find((item) => item.id === id);
+const platformOf = (id) => (account(id)?.platform in PLATFORMS ? account(id).platform : 'tiktok');
 const changedAt = (file) => fs.promises.stat(file).then(({ mtimeMs }) => mtimeMs, () => null);
 
 function save() {
@@ -36,6 +39,8 @@ function save() {
 
 function load() {
   store = { ...store, ...readJson(path.join(root(), 'uploads.json')) };
+  for (const item of store.accounts) item.platform = item.platform in PLATFORMS ? item.platform : 'tiktok';
+  for (const upload of store.uploads) upload.platform ??= 'tiktok';
   for (const upload of store.uploads) {
     // Afgesloten terwijl het venster open stond: nooit vanzelf opnieuw, want hij kan al geplaatst zijn.
     if (upload.status === 'waiting' && upload.detail === 'upClickPost') Object.assign(upload, { status: 'closed', detail: 'upUnsure' });
@@ -57,11 +62,13 @@ async function listVideos() {
   }));
 }
 
-function addAccount(value) {
+// Dezelfde naam mag op TikTok en YouTube allebei.
+function addAccount(value, kind) {
   const name = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+  const platform = kind in PLATFORMS ? kind : 'tiktok';
   if (!name) return 'upNoName';
-  if (store.accounts.some((item) => item.name.toLowerCase() === name.toLowerCase())) return 'upNameTaken';
-  store.accounts.push({ id: randomUUID(), name });
+  if (store.accounts.some((item) => item.platform === platform && item.name.toLowerCase() === name.toLowerCase())) return 'upNameTaken';
+  store.accounts.push({ id: randomUUID(), name, platform });
   save();
   return null;
 }
@@ -70,7 +77,7 @@ function openLogin(id) {
   if (!account(id)) return null;
   if (running?.account === id) return 'upAccountBusy';
   try {
-    tiktok.openLogin(profile(id));
+    PLATFORMS[platformOf(id)].openLogin(profile(id));
     return null;
   } catch (error) {
     return error.code ?? 'upFailed';
@@ -80,7 +87,7 @@ function openLogin(id) {
 // Verwijdert ook het profiel, en daarmee de inlog op deze pc.
 async function removeAccount(id) {
   if (!account(id)) return null;
-  if (running?.account === id || ['chrome', 'edge'].some((browser) => tiktok.isOpen(profileOf(id, browser)))) return 'upAccountBusy';
+  if (running?.account === id || ['chrome', 'edge'].some((name) => browser.isOpen(profileOf(id, name)))) return 'upAccountBusy';
   try {
     for (const browser of ['chrome', 'edge']) await fs.promises.rm(profileOf(id, browser), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   } catch (error) {
@@ -103,9 +110,9 @@ async function approve({ file, at, caption, accounts }) {
   if (!chosen.length) return 'upNoAccount';
   const fresh = chosen.filter(({ id }) => !store.uploads.some((item) => item.file === file && item.fileAt === at && item.account === id && item.status !== 'failed'));
   if (!fresh.length) return 'upTwice';
-  for (const { id, name } of fresh) {
+  for (const { id, name, platform } of fresh) {
     store.uploads.push({
-      id: randomUUID(), file, fileAt: at, title: video.title, account: id, accountName: name,
+      id: randomUUID(), file, fileAt: at, title: video.title, account: id, accountName: name, platform,
       caption: String(caption ?? '').trim().slice(0, MAX_CAPTION), status: 'queued', detail: null, at: Date.now(),
     });
   }
@@ -140,12 +147,13 @@ async function next() {
     if (stopping) return;
     Object.assign(upload, { status, detail });
     save();
-    if (status === 'waiting') notify({ type: 'waiting', title: upload.title, account: upload.accountName, detail });
+    if (status === 'waiting') notify({ type: 'waiting', title: upload.title, account: upload.accountName, platform: upload.platform, detail });
   };
   try {
     const at = await changedAt(upload.file);
     if (at !== upload.fileAt) throw Object.assign(new Error('Bestand weg of gewijzigd'), { code: at === null ? 'upNoFile' : 'upChanged' });
-    const result = await tiktok.upload({ profile: profile(upload.account), file: upload.file, caption: upload.caption }, set);
+    const { upload: send } = PLATFORMS[platformOf(upload.account)];
+    const result = await send({ profile: profile(upload.account), file: upload.file, caption: upload.caption, title: upload.title }, set);
     set(result, result === 'closed' ? 'upUnsure' : null);
   } catch (error) {
     const known = String(error.code).startsWith('up');
@@ -166,7 +174,7 @@ function start(getWindow) {
   const handle = (channel, action) => ipcMain.handle(`upload:${channel}`, (_event, ...args) => action(...args));
   handle('state', () => ({ accounts: store.accounts, uploads: [...store.uploads].reverse() }));
   handle('videos', listVideos);
-  handle('add-account', addAccount);
+  handle('add-account', (name, platform) => addAccount(name, platform));
   handle('login', openLogin);
   handle('remove-account', removeAccount);
   handle('approve', (request) => approve(request ?? {}));
@@ -174,7 +182,7 @@ function start(getWindow) {
   handle('remove', removeUpload);
   app.on('before-quit', () => {
     stopping = true;
-    tiktok.stop();
+    browser.close();
   });
   next();
 }

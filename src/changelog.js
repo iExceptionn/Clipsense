@@ -2,6 +2,25 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.12.0',
+    date: '2026-12-21',
+    title: { en: 'Post to YouTube too', nl: 'Ook plaatsen op YouTube' },
+    changes: {
+      en: [
+        'Add YouTube accounts next to TikTok. Every account shows its logo behind the name.',
+        'Clipsense fills in YouTube Studio for you: the first line becomes the title, the rest the description. You click Publish yourself.',
+        'The Animations form is split into clear cards instead of one long list.',
+        'Automatic now also finds Chrome when it is installed somewhere other than the usual place.',
+      ],
+      nl: [
+        'Voeg naast TikTok ook YouTube-accounts toe. Elk account heeft het logo achter de naam.',
+        'Clipsense vult YouTube Studio voor je in: de eerste regel wordt de titel, de rest de beschrijving. Op Publiceren klik je zelf.',
+        'Het formulier bij Animaties is verdeeld over overzichtelijke kaarten in plaats van één lange lijst.',
+        'Automatisch vindt Chrome nu ook als die niet op de gewone plek staat.',
+      ],
+    },
+  },
+  {
     version: '0.11.0',
     date: '2026-12-21',
     title: { en: 'Natural voices, and your own', nl: 'Natuurlijke stemmen, en je eigen' },

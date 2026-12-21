@@ -64,7 +64,7 @@ contextBridge.exposeInMainWorld('clipsense', {
   upload: {
     state: () => ipcRenderer.invoke('upload:state'),
     videos: () => ipcRenderer.invoke('upload:videos'),
-    addAccount: (name) => ipcRenderer.invoke('upload:add-account', name),
+    addAccount: (name, platform) => ipcRenderer.invoke('upload:add-account', name, platform),
     login: (id) => ipcRenderer.invoke('upload:login', id),
     removeAccount: (id) => ipcRenderer.invoke('upload:remove-account', id),
     approve: (request) => ipcRenderer.invoke('upload:approve', request),

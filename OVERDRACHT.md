@@ -36,6 +36,8 @@ Getest met echte Edge en Chrome en een nagebootste TikTok-pagina, nog nooit met 
 
 Nog te doen: een echte test met het TikTok-account van de gebruiker, en kijken of TikTok het bestuurde browservenster accepteert.
 
+Sinds 0.12.0 kan een account ook van YouTube zijn (keuze bij Account toevoegen, logo achter de naam). YouTube gaat net als TikTok via de browser, via YouTube Studio (`youtube.js`), niet via de Data API; zo is geen Google Cloud-project nodig. Nog nooit getest met een echt YouTube-account. Als Google het bestuurde venster weigert, is de Data API hieronder het alternatief.
+
 ## Daarna
 
 - YouTube via de officiële Data API v3: OAuth voor desktop met PKCE (S256) en een redirect naar 127.0.0.1, scopes `youtube.upload` en `youtube.readonly`, hervatbare upload in veelvouden van 256 KB, tokens versleuteld met `safeStorage`. Stuur altijd `privacyStatus` mee, standaard `private`. Vraag of de video voor kinderen is en laat `containsSyntheticMedia` bevestigen. De gebruiker maakt zelf het Google Cloud-project; test eerst met één privévideo.
