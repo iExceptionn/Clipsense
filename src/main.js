@@ -59,9 +59,9 @@ function createWindow() {
 }
 
 function publicState() {
-  const { name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel } = settings.get();
+  const { name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel, browser } = settings.get();
   return {
-    name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel,
+    name, language, theme, videoDir, aiHelp, claudeModel, chatgptModel, browser,
     version: app.getVersion(),
     firstRun: settings.isFirstRun(),
     tasteCount: clipper.tasteCount(),
@@ -143,8 +143,8 @@ if (!app.requestSingleInstanceLock()) {
     chatgpt.start(() => mainWindow?.webContents.send('chatgpt:state', chatgpt.getState()));
 
     ipcMain.handle('app:state', publicState);
-    ipcMain.handle('profile:save', (_event, { name, language, theme }) => {
-      settings.update({ ...(name !== undefined && { name }), language, theme });
+    ipcMain.handle('profile:save', (_event, { name, language, theme, browser }) => {
+      settings.update({ ...(name !== undefined && { name }), language, theme, browser });
       if (theme !== undefined) applyTheme();
       return publicState();
     });

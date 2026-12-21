@@ -23,7 +23,9 @@ let stopping = false;
 let notify = () => {};
 
 const root = () => path.join(app.getPath('userData'), 'upload');
-const profile = (id) => path.join(root(), 'profiles', id);
+// Elke browser heeft eigen profielen; een inlog in Edge geldt dus niet in Chrome. Edge staat nog op de oude plek.
+const profileOf = (id, browser) => path.join(root(), browser === 'edge' ? 'profiles' : `profiles-${browser}`, id);
+const profile = (id) => profileOf(id, tiktok.chosenBrowser().name);
 const account = (id) => store.accounts.find((item) => item.id === id);
 const changedAt = (file) => fs.promises.stat(file).then(({ mtimeMs }) => mtimeMs, () => null);
 
@@ -78,9 +80,9 @@ function openLogin(id) {
 // Verwijdert ook het profiel, en daarmee de inlog op deze pc.
 async function removeAccount(id) {
   if (!account(id)) return null;
-  if (running?.account === id || tiktok.isOpen(profile(id))) return 'upAccountBusy';
+  if (running?.account === id || ['chrome', 'edge'].some((browser) => tiktok.isOpen(profileOf(id, browser)))) return 'upAccountBusy';
   try {
-    await fs.promises.rm(profile(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    for (const browser of ['chrome', 'edge']) await fs.promises.rm(profileOf(id, browser), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   } catch (error) {
     console.error('Profiel verwijderen mislukt:', error.message);
     return 'upAccountBusy';

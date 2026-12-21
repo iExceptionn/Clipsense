@@ -11,21 +11,21 @@ Node.js LTS, dan `npm install` en `npm start`. Als Electron zelf ontbreekt: `nod
 - **Opnieuw zoeken annuleren** laat de bestaande clips bewerkbaar (`src/clipper/jobs.js`).
 - **AI-hulp op het profiel**: helemaal lokaal, licht, zwaar of volledig door AI, plus de keuze van het Claude- en ChatGPT-model (`src/ai-settings.js`, `src/settings.js`, `src/clipper/moments.js`, `src/animator/`).
 - **Proef met gratis lokale AI** via Ollama voor titels, standaard uit (`src/local-ai/`, zie de README daar).
-- **Uploaden naar TikTok** (`src/upload/`, zie de README daar). Clipsense vult de uploadpagina in Edge in, de gebruiker klikt zelf op Plaatsen. Gebruikt `playwright-core`.
+- **Uploaden naar TikTok** (`src/upload/`, zie de README daar). Clipsense vult de uploadpagina in Chrome of Edge in (keuze op het profiel), de gebruiker klikt zelf op Plaatsen. Gebruikt `playwright-core`.
 
 `src/local-ai/` en `src/upload/` zijn weg te halen door de map te verwijderen. De koppelregels staan bij `PROEF` en `UPLOAD` in `src/main.js`, `src/preload.js` en `src/index.html`.
 
 ## Stand van uploaden (0.9.0, als beta uitgebracht)
 
-Getest met echte Edge en een nagebootste TikTok-pagina, nog nooit met een echt account. Het tabblad heeft daarom BETA.
+Getest met echte Edge en Chrome en een nagebootste TikTok-pagina, nog nooit met een echt account. Het tabblad heeft daarom BETA.
 
 - Geplaatst telt alleen na een klik op de knop om te plaatsen (`data-e2e="post_video_button"`, of de tekst Post/Plaatsen). Weggaan van de uploadpagina zonder die klik geeft `closed`/`upUnsure`.
 - Venster dicht tijdens het invullen geeft `upClosedEarly`; het eerdere `upUnsure` daar kwam door de test.
 - De status bleef in een nieuwe test 12 seconden op `waiting` staan; het eerder geziene wisselen is niet meer voorgekomen.
 - Berichten naar een gesloten venster worden overgeslagen (was `Object has been destroyed`).
-- `playwright-core` werkt in de ingepakte app (`app.asar`) met Edge.
+- `playwright-core` werkt in de ingepakte app (`app.asar`) met Edge en Chrome.
 
-Nog te doen: een echte test met het TikTok-account van de gebruiker, en kijken of TikTok het bestuurde Edge-venster accepteert.
+Nog te doen: een echte test met het TikTok-account van de gebruiker, en kijken of TikTok het bestuurde browservenster accepteert.
 
 ## Daarna
 
@@ -37,4 +37,4 @@ Nog te doen: een echte test met het TikTok-account van de gebruiker, en kijken o
 
 - Upload of plaats nooit iets dat de gebruiker niet heeft goedgekeurd.
 - Zelf klikken blijft de standaard. Omzeil nooit een captcha en verberg de automatisering niet.
-- Deel of commit nooit ingelogde Edge-profielen, tokens, uploadgeschiedenis of het OAuth-bestand van Google. Deze repo is openbaar.
+- Deel of commit nooit ingelogde browserprofielen, tokens, uploadgeschiedenis of het OAuth-bestand van Google. Deze repo is openbaar.

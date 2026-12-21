@@ -31,6 +31,7 @@ function renderState() {
   $('avatar-big').hidden = !state.name;
   $('profile-name').textContent = state.name || t('profile');
   $('language').value = state.language;
+  $('browser').value = state.browser;
   for (const input of document.querySelectorAll('[name=theme]')) input.checked = input.value === state.theme;
   const themeAction = t(state.theme === 'dark' ? 'toLight' : 'toDark');
   $('nav-theme').title = themeAction;
@@ -285,6 +286,11 @@ $('name').onkeydown = (event) => {
   if (event.key !== 'Escape' || !state.name) return;
   editName(false);
   $('name-edit').focus();
+};
+
+$('browser').onchange = async () => {
+  state = await api.saveProfile({ browser: $('browser').value });
+  renderState();
 };
 
 $('language').onchange = async () => {

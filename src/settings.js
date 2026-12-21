@@ -4,6 +4,8 @@ const path = require('node:path');
 
 const LANGUAGES = ['en', 'nl'];
 const THEMES = ['dark', 'light'];
+// De browser waarmee Clipsense uploadt. auto: Chrome als die er is, anders Edge.
+const BROWSERS = ['auto', 'chrome', 'edge'];
 const CLAUDE_MODES = ['subscription', 'apiKey'];
 // Hoeveel betaalde AI helpt: niet, alleen kiezen uit wat Clipsense zelf vindt, zelf zoeken, of alles.
 const AI_LEVELS = ['local', 'light', 'heavy', 'full'];
@@ -30,6 +32,7 @@ function load() {
     name: cleanName(saved.name),
     language: LANGUAGES.includes(saved.language) ? saved.language : 'en',
     theme: THEMES.includes(saved.theme) ? saved.theme : 'dark',
+    browser: BROWSERS.includes(saved.browser) ? saved.browser : 'auto',
     claudeMode: CLAUDE_MODES.includes(saved.claudeMode) ? saved.claudeMode : 'subscription',
     aiHelp: AI_LEVELS.includes(saved.aiHelp) ? saved.aiHelp : 'full',
     claudeModel: CLAUDE_MODELS.includes(saved.claudeModel) ? saved.claudeModel : 'auto',
@@ -69,6 +72,7 @@ function update(changes) {
   if ('name' in changes) settings.name = cleanName(changes.name);
   if (LANGUAGES.includes(changes.language)) settings.language = changes.language;
   if (THEMES.includes(changes.theme)) settings.theme = changes.theme;
+  if (BROWSERS.includes(changes.browser)) settings.browser = changes.browser;
   if (CLAUDE_MODES.includes(changes.claudeMode)) settings.claudeMode = changes.claudeMode;
   if (AI_LEVELS.includes(changes.aiHelp)) settings.aiHelp = changes.aiHelp;
   if (CLAUDE_MODELS.includes(changes.claudeModel)) settings.claudeModel = changes.claudeModel;

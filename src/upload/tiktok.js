@@ -1,10 +1,11 @@
-// Vult de uploadpagina van TikTok in met de Edge die al op de pc staat. De gebruiker klikt zelf op Plaatsen.
+// Vult de uploadpagina van TikTok in met de Chrome of Edge die al op de pc staat. De gebruiker klikt zelf op Plaatsen.
 // Er wordt niets verborgen of omzeild: wil TikTok een controle, dan doet de gebruiker die in het venster.
 const { app } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
+const settings = require('../settings');
 
 // Alleen in de ontwikkelversie te vervangen, om tegen een nagebootste pagina te testen.
 const SITE = (!app.isPackaged && process.env.CLIPSENSE_TIKTOK_URL) || 'https://www.tiktok.com';
@@ -18,22 +19,35 @@ const USER_TIMEOUT_MS = 30 * 60_000;
 
 const fail = (code) => Object.assign(new Error(code), { code });
 
-function findEdge() {
-  return ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].filter((name) => process.env[name])
-    .map((name) => path.join(process.env[name], 'Microsoft', 'Edge', 'Application', 'msedge.exe'))
+// channel is de naam die Playwright voor deze browser gebruikt.
+const BROWSERS = {
+  chrome: { channel: 'chrome', parts: ['Google', 'Chrome', 'Application', 'chrome.exe'] },
+  edge: { channel: 'msedge', parts: ['Microsoft', 'Edge', 'Application', 'msedge.exe'] },
+};
+
+function findExecutable(name) {
+  return ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].filter((variable) => process.env[variable])
+    .map((variable) => path.join(process.env[variable], ...BROWSERS[name].parts))
     .find((file) => fs.existsSync(file)) ?? null;
 }
 
-// Edge houdt dit bestand vast zolang er een venster met dit profiel open is, en ruimt het zelf op.
+// De browser uit de instellingen: { name, executable, channel }. executable is null als hij niet op de pc staat.
+function chosenBrowser() {
+  const choice = settings.get().browser;
+  const name = choice === 'auto' ? (findExecutable('chrome') ? 'chrome' : 'edge') : choice;
+  return { name, executable: findExecutable(name), channel: BROWSERS[name].channel };
+}
+
+// De browser houdt dit bestand vast zolang er een venster met dit profiel open is, en ruimt het zelf op.
 const isOpen = (profile) => fs.existsSync(path.join(profile, 'lockfile'));
 
-// Een gewoon Edge-venster dat Clipsense niet bestuurt, zodat inloggen met Google ook werkt.
+// Een gewoon venster dat Clipsense niet bestuurt, zodat inloggen met Google ook werkt.
 function openLogin(profile) {
-  const edge = findEdge();
-  if (!edge) throw fail('upNoEdge');
+  const { executable } = chosenBrowser();
+  if (!executable) throw fail('upNoBrowser');
   fs.mkdirSync(profile, { recursive: true });
-  spawn(edge, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', LOGIN_URL], { detached: true, stdio: 'ignore' })
-    .on('error', (error) => console.error('Edge openen mislukt:', error.message)).unref();
+  spawn(executable, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', LOGIN_URL], { detached: true, stdio: 'ignore' })
+    .on('error', (error) => console.error('Browser openen mislukt:', error.message)).unref();
 }
 
 // Twee vensters op één profiel kan niet, dus het inlogvenster moet eerst dicht.
@@ -45,7 +59,7 @@ async function waitUntilClosed(profile, onStatus) {
     if (Date.now() > deadline) throw fail('upStillOpen');
     await wait(1000);
   }
-  // Edge schrijft na het sluiten nog even door.
+  // De browser schrijft na het sluiten nog even door.
   await wait(1500);
 }
 
@@ -66,7 +80,8 @@ let context = null;
 
 // Geeft 'done' of 'closed' terug; closed betekent dat niet zeker is of de video geplaatst is.
 async function upload({ profile, file, caption }, onStatus) {
-  if (!findEdge()) throw fail('upNoEdge');
+  const browser = chosenBrowser();
+  if (!browser.executable) throw fail('upNoBrowser');
   fs.mkdirSync(profile, { recursive: true });
   await waitUntilClosed(profile, onStatus);
   onStatus('uploading', 'upOpening');
@@ -74,7 +89,7 @@ async function upload({ profile, file, caption }, onStatus) {
   const { chromium } = require('playwright-core');
   let ready = false;
   try {
-    context = await chromium.launchPersistentContext(profile, { channel: 'msedge', headless: false, viewport: null, args: ['--start-maximized'] });
+    context = await chromium.launchPersistentContext(profile, { channel: browser.channel, headless: false, viewport: null, args: ['--start-maximized'] });
     let clickedAt = null;
     await context.exposeBinding('clipsensePostClicked', () => { clickedAt ??= Date.now(); });
     await context.addInitScript(WATCH_POST);
@@ -131,4 +146,4 @@ async function upload({ profile, file, caption }, onStatus) {
   }
 }
 
-module.exports = { openLogin, isOpen, upload, stop: () => context?.close().catch(() => {}) };
+module.exports = { chosenBrowser, openLogin, isOpen, upload, stop: () => context?.close().catch(() => {}) };
