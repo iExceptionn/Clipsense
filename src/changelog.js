@@ -2,6 +2,23 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.11.0',
+    date: '2026-12-21',
+    title: { en: 'Natural voices, and your own', nl: 'Natuurlijke stemmen, en je eigen' },
+    changes: {
+      en: [
+        'Six natural voices that sound like real narrators, made free on your own NVIDIA graphics card.',
+        'Make your own voice: describe it, listen, and use it in every animation.',
+        'The light voices for PCs without a graphics card sound better and are faster.',
+      ],
+      nl: [
+        'Zes natuurlijke stemmen die klinken als echte vertellers, gratis gemaakt op je eigen NVIDIA-videokaart.',
+        'Maak je eigen stem: beschrijf hem, luister, en gebruik hem in elke animatie.',
+        'De lichte stemmen voor pc\'s zonder videokaart klinken beter en zijn sneller.',
+      ],
+    },
+  },
+  {
     version: '0.10.0',
     date: '2026-12-21',
     title: { en: 'Animations that talk', nl: 'Animaties die praten' },

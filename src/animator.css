@@ -69,3 +69,17 @@
 #anim-revoice :is(textarea, select) { background: var(--bg); }
 #anim-re-lines { width: auto; font-size: 14px; }
 #anim-side #anim-revoice .row button { flex: initial; }
+
+/* Natuurlijke stemmen installeren en zelf een stem ontwerpen */
+#anim-qwen { display: grid; gap: 8px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--raised); }
+#anim-qwen .note { margin: 0; }
+#anim-qwen .meter > i, #anim-design .meter > i { background: var(--hit); }
+#anim-design { width: min(520px, 92vw); max-width: none; }
+#anim-design form { display: grid; gap: 10px; }
+#anim-design .row { margin-top: 4px; }
+#anim-design textarea, #anim-design input { width: 100%; background: var(--bg); }
+#anim-design input { box-sizing: border-box; min-height: 40px; padding: 0 12px; border: 1px solid var(--control-line); border-radius: 10px; }
+#anim-design-examples { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+#anim-design-examples button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+#anim-design audio { width: 100%; }
+#anim-design-save { display: grid; gap: 6px; }

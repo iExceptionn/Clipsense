@@ -96,12 +96,13 @@ async function ffmpeg({ signal, onPercent }) {
 }
 
 // Het stemmodel Kokoro (Apache 2.0, via sherpa-onnx), alleen de bestanden voor Engels.
-const VOICE_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2';
-const VOICE_SHA256 = '72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653';
-const VOICE_FILES = ['model.int8.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'];
+// Het volledige model: de int8-versie klinkt blikkeriger en is op de processor zelfs trager.
+const VOICE_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2';
+const VOICE_SHA256 = '60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4';
+const VOICE_FILES = ['model.onnx', 'voices.bin', 'tokens.txt', 'lexicon-us-en.txt', 'lexicon-gb-en.txt', 'LICENSE'];
 let voiceDownload = null;
 
-// Geeft de map met het stemmodel terug en haalt het de eerste keer op (ongeveer 130 MB).
+// Geeft de map met het stemmodel terug en haalt het de eerste keer op (ongeveer 350 MB).
 function voiceModel({ signal, onPercent }) {
   const target = file('kokoro');
   if (VOICE_FILES.every((name) => fs.existsSync(path.join(target, name)))) return Promise.resolve(target);
@@ -125,4 +126,4 @@ function voiceModel({ signal, onPercent }) {
   return voiceDownload;
 }
 
-module.exports = { ytDlp, ffmpeg, voiceModel };
+module.exports = { ytDlp, ffmpeg, voiceModel, download };

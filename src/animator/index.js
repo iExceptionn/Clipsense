@@ -11,6 +11,7 @@ const { readJson, trash, writeJson } = require('../clipper/library');
 const media = require('../clipper/media');
 const tools = require('../clipper/tools');
 const settings = require('../settings');
+const qwen = require('./qwen');
 const recorder = require('./recorder');
 const voice = require('./voice');
 const writer = require('./writer');
@@ -31,6 +32,7 @@ const REVIEW_FRAMES = 8;
 const ERRORS = {
   claudeLimit: 'animLimit', claudeNotConnected: 'animNotConnected', chatgptLimit: 'animLimitChatgpt', chatgptNotConnected: 'animChatgptOff',
   chatgptOffline: 'animOffline', claudeOffline: 'animOffline', ENOSPC: 'clipDiskFull',
+  qwenMissing: 'animQwenMissing', qwenNoGpu: 'animQwenNoGpu', qwenMemory: 'animQwenMemory',
 };
 
 const projects = new Map();
@@ -233,7 +235,7 @@ async function speak(project, narration, spec, name) {
   } catch (error) {
     if (spec.signal.aborted) throw error;
     console.error('Stem inspreken mislukt:', error.message);
-    throw fail('animVoiceFailed');
+    throw ERRORS[error.code] ? error : fail('animVoiceFailed');
   }
 }
 
@@ -341,12 +343,23 @@ async function start(project, revoice = null) {
 
 const cleanRequest = (value) => String(value ?? '').trim().slice(0, MAX_REQUEST);
 
-function create(value, { format, duration, engine, voice: voiceId, captions = true } = {}) {
+// Een Qwen-stem kan pas als die is geïnstalleerd.
+async function voiceProblem(voiceId) {
+  if (voice.find(voiceId)?.engine !== 'qwen') return null;
+  const state = await qwen.status();
+  if (!state.usable) return 'animQwenNoGpu';
+  return state.installed ? null : 'animQwenMissing';
+}
+
+async function create(value, { format, duration, engine, voice: voiceId, captions = true } = {}) {
   const request = cleanRequest(value);
   if (!request) return { error: 'animNoRequest' };
   if (settings.get().aiHelp === 'local') return { error: 'animLocal' };
   if (current) return { error: 'animBusy' };
   if (engine === 'chatgpt' && chatgpt.getState().status !== 'ready') return { error: 'animChatgptOff' };
+  const problem = await voiceProblem(voiceId);
+  if (problem) return { error: problem };
+  if (current) return { error: 'animBusy' };
   const id = randomUUID();
   const project = {
     id, request, title: request.split('\n')[0].slice(0, 60),
@@ -363,20 +376,23 @@ function create(value, { format, duration, engine, voice: voiceId, captions = tr
 }
 
 // Zonder nieuwe wens wordt de laatste, mislukte poging herhaald.
-function change(id, value) {
+async function change(id, value) {
   const project = get(id);
   const request = cleanRequest(value) || project.request;
   if (!request) return 'animNoRequest';
   if (settings.get().aiHelp === 'local') return 'animLocal';
   if (current) return 'animBusy';
   if (project.engine === 'chatgpt' && chatgpt.getState().status !== 'ready') return 'animChatgptOff';
+  const problem = await voiceProblem(project.voice);
+  if (problem) return problem;
+  if (current) return 'animBusy';
   project.request = request;
   start(project);
   return null;
 }
 
 // Neemt de huidige versie opnieuw op met een andere stem, tekst of ondertitels. Zonder AI, dus zonder tokens.
-function revoice(id, { lines, voice: voiceId, captions } = {}) {
+async function revoice(id, { lines, voice: voiceId, captions } = {}) {
   const project = get(id);
   if (current) return 'animBusy';
   const version = currentVersion(project);
@@ -385,6 +401,9 @@ function revoice(id, { lines, voice: voiceId, captions } = {}) {
   if (voiceId && !chosen) return 'animVoiceFailed';
   const clean = (Array.isArray(lines) ? lines : []).map((line) => String(line ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE)).filter(Boolean).slice(0, MAX_LINES);
   if (chosen && !clean.length) return 'animRevoiceNoText';
+  const problem = await voiceProblem(chosen);
+  if (problem) return problem;
+  if (current) return 'animBusy';
   Object.assign(project, { voice: chosen, captions: captions !== false });
   start(project, chosen ? clean : []);
   return null;
@@ -444,6 +463,46 @@ async function remove(id) {
   return null;
 }
 
+// ---------- Qwen-stemmen ----------
+
+let qwenJob = null; // installeren of ontwerpen; er loopt er steeds een tegelijk
+const qwenEvent = (progress) => notify({ type: 'qwen-progress', ...progress });
+
+async function qwenInstall() {
+  if (qwenJob) return { error: 'animBusy' };
+  qwenJob = new AbortController();
+  try {
+    await qwen.install({ signal: qwenJob.signal, onProgress: qwenEvent });
+    return { error: null };
+  } catch (error) {
+    if (qwenJob.signal.aborted) return { error: 'clipCancelled' };
+    console.error('Stemmen installeren mislukt:', error.message);
+    return { error: ERRORS[error.code] ?? (error.code === 'ENOSPC' ? 'clipDiskFull' : 'animQwenInstallFailed') };
+  } finally {
+    qwenJob = null;
+    notify({ type: 'qwen-progress', step: null, percent: null });
+  }
+}
+
+// Ontwerpt een stem uit een beschrijving en geeft een voorbeeld terug om te beluisteren.
+async function qwenDesign(description) {
+  if (qwenJob) return { error: 'animBusy' };
+  // Een animatie die tegelijk inspreekt, zou de videokaart delen; dat past vaak niet.
+  if (current) return { error: 'animBusy' };
+  qwenJob = new AbortController();
+  try {
+    const file = await voice.designVoice(description, { signal: qwenJob.signal, onProgress: qwenEvent });
+    return { error: null, url: `${pathToFileURL(file).href}?${Date.now()}` };
+  } catch (error) {
+    if (qwenJob.signal.aborted) return { error: 'clipCancelled' };
+    console.error('Stem ontwerpen mislukt:', error.message);
+    return { error: ERRORS[error.code] ?? (error.code === 'animDesignEmpty' ? error.code : 'animDesignFailed') };
+  } finally {
+    qwenJob = null;
+    notify({ type: 'qwen-progress', step: null, percent: null });
+  }
+}
+
 // Een kort voorbeeld van een stem. De eerste keer wordt het stemmodel opgehaald; de voortgang gaat als event mee.
 async function voiceSample(id) {
   if (!voice.find(id)) return { error: 'animVoiceFailed' };
@@ -478,8 +537,18 @@ module.exports = {
     handle('clear-images', () => { picked = []; });
     handle('save', saveVideo);
     handle('remove', remove);
-    handle('voices', () => voice.VOICES.map(({ id, name, accent, gender }) => ({ id, name, accent, gender })));
+    handle('voices', voice.list);
     handle('voice-sample', voiceSample);
+    handle('qwen-status', qwen.status);
+    handle('qwen-install', qwenInstall);
+    handle('qwen-cancel', () => qwenJob?.abort());
+    handle('voice-design', qwenDesign);
+    handle('voice-keep', (name) => voice.keepVoice(name));
+    handle('voice-remove', (id) => { voice.removeVoice(id); });
   },
-  stop: () => current?.controller.abort(),
+  stop: () => {
+    current?.controller.abort();
+    qwenJob?.abort();
+    qwen.stop();
+  },
 };

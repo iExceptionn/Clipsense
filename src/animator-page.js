@@ -6,6 +6,10 @@ const animatorPage = (() => {
   const RANGE = { animWrite: [3, 42], animVoice: [42, 50], animReview: [50, 78], animTools: [78, 80], animRecord: [80, 100] };
   const sample = $('anim-sample');
   let voices = [];
+  // Natuurlijke stemmen (Qwen): videokaart, geïnstalleerd, en de voortgang van installeren of ontwerpen.
+  let qwen = { usable: false, installed: false, gpu: null, size: null };
+  let qwenProgress = null;
+  let designing = false;
   let listening = false;
   let items = [];
   let openId = null;
@@ -146,13 +150,48 @@ const animatorPage = (() => {
     $('anim-re-lines').disabled = !voiced;
   }
 
-  const voiceOptions = () => [
-    Object.assign(element('option', '', t('animVoiceNone')), { value: '' }),
-    ...voices.map(({ id, name, accent, gender }) => Object.assign(
-      element('option', '', `${name} (${t(accent === 'us' ? 'animVoiceUs' : 'animVoiceGb')}, ${t(gender === 'f' ? 'animVoiceFemale' : 'animVoiceMale')})`),
-      { value: id },
-    )),
-  ];
+  const voiceLabel = ({ name, accent, gender, custom }) => (custom
+    ? `${name} (${t('animVoiceOwn')})`
+    : `${name} (${t(accent === 'us' ? 'animVoiceUs' : 'animVoiceGb')}, ${t(gender === 'f' ? 'animVoiceFemale' : 'animVoiceMale')})`);
+  function voiceOptions() {
+    const group = (label, list) => {
+      const box = element('optgroup');
+      box.label = label;
+      box.append(...list.map((voice) => Object.assign(element('option', '', voiceLabel(voice)), { value: voice.id })));
+      return list.length ? [box] : [];
+    };
+    return [
+      Object.assign(element('option', '', t('animVoiceNone')), { value: '' }),
+      ...group(t('animVoiceGroupGood'), voices.filter(({ engine, custom }) => engine === 'qwen' && !custom)),
+      ...group(t('animVoiceGroupOwn'), voices.filter(({ custom }) => custom)),
+      ...group(t('animVoiceGroupLight'), voices.filter(({ engine }) => engine === 'kokoro')),
+    ];
+  }
+  const voiceById = (id) => voices.find((voice) => voice.id === id) ?? null;
+
+  // Het blok onder de stemkeuze: natuurlijke stemmen downloaden, met voortgang.
+  function renderQwen() {
+    const voice = voiceById($('anim-voice').value);
+    const box = $('anim-qwen');
+    box.hidden = !(voice?.engine === 'qwen' && (!qwen.installed || qwenProgress)) || designing;
+    if (box.hidden) return;
+    const busy = Boolean(qwenProgress?.step);
+    $('anim-qwen-text').textContent = busy
+      ? t('animQwenProgress', { step: t(qwenProgress.step), percent: qwenProgress.percent ?? 0 })
+      : qwen.usable ? t('animQwenNeeded', { gpu: qwen.gpu?.name ?? 'NVIDIA', size: qwen.size ?? 9 }) : t('animQwenNoGpuText');
+    box.querySelector('.meter').hidden = !busy;
+    box.querySelector('.meter > i').style.width = `${qwenProgress?.percent ?? 0}%`;
+    $('anim-qwen-install').hidden = busy || !qwen.usable;
+    $('anim-qwen-install').textContent = t('animQwenInstall');
+    $('anim-qwen-cancel').hidden = !busy;
+  }
+
+  async function loadVoices() {
+    [voices, qwen] = await Promise.all([animator.voices(), animator.qwenStatus()]);
+    if (qwen.installing) qwenProgress = qwen.installing;
+    revoiceFor = null;
+    render();
+  }
 
   // De AI die de volgende animatie maakt: de keuze, of bij automatisch ChatGPT als die gekoppeld is.
   function nextEngine() {
@@ -172,7 +211,11 @@ const animatorPage = (() => {
     $('anim-captions-row').hidden = !$('anim-voice').value;
     $('anim-listen').disabled = listening || !$('anim-voice').value;
     if (!listening) $('anim-listen').textContent = t('animListen');
-    $('anim-voice-hint').textContent = $('anim-voice').value ? t('animVoiceHint') : '';
+    const voice = voiceById($('anim-voice').value);
+    $('anim-voice-hint').textContent = voice ? t(voice.engine === 'qwen' ? 'animVoiceHintQwen' : 'animVoiceHint') : '';
+    $('anim-voice-remove').hidden = !voice?.custom;
+    $('anim-design-open').hidden = !qwen.usable;
+    renderQwen();
     engine.title = t('animEngineHint');
   }
 
@@ -291,12 +334,94 @@ const animatorPage = (() => {
     sample.pause();
     renderChoices();
   };
-  animator.voices().then((list) => {
-    voices = list;
-    renderChoices();
-    $('anim-voice').value = voices.some(({ id }) => id === localStorage.getItem('animVoice')) ? localStorage.getItem('animVoice') : '';
+  loadVoices().then(() => {
+    $('anim-voice').value = voiceById(localStorage.getItem('animVoice')) ? localStorage.getItem('animVoice') : '';
     renderChoices();
   });
+
+  $('anim-qwen-install').onclick = async () => {
+    qwenProgress = { step: 'qwenStepTools', percent: 0 };
+    renderQwen();
+    const { error } = await animator.qwenInstall();
+    qwenProgress = null;
+    $('anim-form-error').textContent = error && error !== 'clipCancelled' ? t(error) : '';
+    await loadVoices();
+  };
+  $('anim-qwen-cancel').onclick = () => animator.qwenCancel();
+  $('anim-voice-remove').onclick = async () => {
+    const voice = voiceById($('anim-voice').value);
+    if (!voice?.custom || !window.confirm(`${t('animVoiceRemove')}: ${voice.name}?`)) return;
+    await animator.removeVoice(voice.id);
+    $('anim-voice').value = '';
+    await loadVoices();
+  };
+
+  // ---------- Eigen stem ontwerpen ----------
+  const dialog = $('anim-design');
+  function renderDesign(statusText = '') {
+    $('anim-design-try').disabled = designing;
+    $('anim-design-text').disabled = designing;
+    const busy = designing && qwenProgress?.step;
+    $('anim-design-status').textContent = busy ? t('animQwenProgress', { step: t(qwenProgress.step), percent: qwenProgress.percent ?? 0 }) : statusText;
+    dialog.querySelector('.meter').hidden = !busy;
+    dialog.querySelector('.meter > i').style.width = `${qwenProgress?.percent ?? 0}%`;
+  }
+  $('anim-design-open').onclick = () => {
+    if (!qwen.installed) {
+      $('anim-form-error').textContent = t('animQwenMissing');
+      return;
+    }
+    $('anim-design-examples').replaceChildren(...window.STRINGS[state.language].animDesignExamples.map((example) => {
+      const button = element('button', '', example);
+      button.type = 'button';
+      button.onclick = () => { $('anim-design-text').value = example; };
+      return button;
+    }));
+    $('anim-design-error').textContent = '';
+    $('anim-design-audio').hidden = true;
+    $('anim-design-save').hidden = true;
+    $('anim-design-keep').hidden = true;
+    renderDesign();
+    dialog.showModal();
+  };
+  $('anim-design-try').onclick = async () => {
+    designing = true;
+    $('anim-design-error').textContent = '';
+    renderDesign(t('animDesignWorking'));
+    const { error, url } = await animator.designVoice($('anim-design-text').value);
+    designing = false;
+    qwenProgress = null;
+    renderDesign();
+    if (error) {
+      $('anim-design-error').textContent = error === 'clipCancelled' ? '' : t(error);
+      return;
+    }
+    const audio = $('anim-design-audio');
+    audio.src = url;
+    audio.hidden = false;
+    audio.play();
+    $('anim-design-save').hidden = false;
+    $('anim-design-keep').hidden = false;
+    $('anim-design-name').focus();
+  };
+  $('anim-design-keep').onclick = async () => {
+    const { error, id } = await animator.keepVoice($('anim-design-name').value);
+    if (error) {
+      $('anim-design-error').textContent = t(error);
+      return;
+    }
+    $('anim-design-name').value = '';
+    $('anim-design-text').value = '';
+    dialog.close();
+    await loadVoices();
+    $('anim-voice').value = id;
+    renderChoices();
+  };
+  dialog.onclose = () => {
+    $('anim-design-audio').pause();
+    // Sluiten tijdens het maken stopt het maken.
+    if (designing) animator.qwenCancel();
+  };
 
   $('anim-listen').onclick = async () => {
     listening = true;
@@ -313,7 +438,11 @@ const animatorPage = (() => {
   };
 
   animator.onEvent((event) => {
-    if (event.type === 'voice-download') {
+    if (event.type === 'qwen-progress') {
+      qwenProgress = event.step ? { step: event.step, percent: event.percent } : null;
+      renderQwen();
+      if (designing) renderDesign(t('animDesignWorking'));
+    } else if (event.type === 'voice-download') {
       if (listening && event.percent != null) $('anim-listen').textContent = t('animListenDownload', { percent: event.percent });
     } else if (event.type === 'progress') {
       const item = items.find(({ id }) => id === event.id);

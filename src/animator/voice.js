@@ -1,25 +1,145 @@
-// Spreekt de voice-over in met Kokoro, een gratis Engels stemmodel dat op de processor van deze pc draait.
-// Het model (Apache 2.0) wordt de eerste keer opgehaald, net als ffmpeg. Er gaat niets van de pc af.
+// Spreekt de voice-over in. Twee soorten stemmen, allebei gratis en op deze pc, er gaat niets van de pc af:
+// - Qwen3-TTS (Apache 2.0): natuurlijk, op een NVIDIA-videokaart, zie qwen.js. Een stem is een korte opname
+//   met de tekst die erin wordt gezegd; Qwen spreekt nieuwe tekst in met die stem. Eigen stemmen ontwerp je met een beschrijving.
+// - Kokoro (Apache 2.0): licht, op de processor, voor pc's zonder geschikte videokaart.
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { app } = require('electron');
 const tools = require('../clipper/tools');
+const { run } = require('../clipper/process');
+const qwen = require('./qwen');
 
-// sid is de plek van de stem in het model; zie speaker_names in model.int8.onnx.
-const VOICES = [
+// sid is de plek van de stem in het Kokoro-model; zie speaker_names in model.onnx.
+const KOKORO = [
   { id: 'heart', sid: 3, name: 'Heart', accent: 'us', gender: 'f' },
   { id: 'bella', sid: 2, name: 'Bella', accent: 'us', gender: 'f' },
   { id: 'michael', sid: 16, name: 'Michael', accent: 'us', gender: 'm' },
   { id: 'fenrir', sid: 14, name: 'Fenrir', accent: 'us', gender: 'm' },
   { id: 'emma', sid: 21, name: 'Emma', accent: 'gb', gender: 'f' },
   { id: 'george', sid: 26, name: 'George', accent: 'gb', gender: 'm' },
-];
+].map((voice) => ({ ...voice, engine: 'kokoro' }));
+// Wat er in elke referentieopname wordt gezegd. De ingebouwde stemmen zijn met Qwen ontworpen.
+const REF_TEXT = 'Hi there. This is how I sound when I tell a story: calm, clear and full of life.';
+const QWEN = [
+  { id: 'nova', name: 'Nova', accent: 'us', gender: 'f' },
+  { id: 'grace', name: 'Grace', accent: 'gb', gender: 'f' },
+  { id: 'mia', name: 'Mia', accent: 'us', gender: 'f' },
+  { id: 'atlas', name: 'Atlas', accent: 'gb', gender: 'm' },
+  { id: 'jake', name: 'Jake', accent: 'us', gender: 'm' },
+  { id: 'cole', name: 'Cole', accent: 'us', gender: 'm' },
+].map((voice) => ({ ...voice, engine: 'qwen', ref: path.join(__dirname, '..', 'voices', `${voice.id}.wav`), refText: REF_TEXT }));
 const SAMPLE_TEXT = "Hi! This is how I'll sound in your videos.";
+const MAX_NAME = 40;
+const MAX_DESCRIPTION = 500;
 // Stilte tussen twee zinnen, en hoe snel de stem hooguit mag praten om binnen de video te blijven.
 const GAP = 0.2;
 const MAX_SPEED = 1.2;
 const END_MARGIN = 0.4;
 
-const find = (id) => VOICES.find((voice) => voice.id === id) ?? null;
+// ---------- Eigen stemmen ----------
+// Elk een JSON-bestand met naam en beschrijving, en een WAV met REF_TEXT in die stem.
+
+const customDir = () => path.join(app.getPath('userData'), 'voices', 'custom');
+
+function customVoices() {
+  try {
+    return fs.readdirSync(customDir()).filter((name) => name.endsWith('.json')).flatMap((name) => {
+      try {
+        const voice = JSON.parse(fs.readFileSync(path.join(customDir(), name), 'utf8'));
+        const ref = path.join(customDir(), `${voice.id}.wav`);
+        return fs.existsSync(ref) ? [{ ...voice, engine: 'qwen', custom: true, ref, refText: REF_TEXT }] : [];
+      } catch {
+        return [];
+      }
+    }).sort((a, b) => a.createdAt - b.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+const all = () => [...QWEN, ...customVoices(), ...KOKORO];
+const find = (id) => all().find((voice) => voice.id === id) ?? null;
+const list = () => all().map(({ id, name, accent, gender, engine, custom, description }) => ({ id, name, accent, gender, engine, custom: Boolean(custom), description }));
+
+// Ontwerpt een stem uit een beschrijving. Het resultaat is een voorbeeld; bewaren gebeurt met keep.
+let designed = null; // { file, description }
+async function designVoice(description, { signal, onProgress }) {
+  const clean = String(description ?? '').trim().slice(0, MAX_DESCRIPTION);
+  if (!clean) throw Object.assign(new Error('animDesignEmpty'), { code: 'animDesignEmpty' });
+  const file = path.join(os.tmpdir(), `clipsense-stem-${randomUUID()}.wav`);
+  await qwen.design(clean, REF_TEXT, file, { signal, onProgress });
+  if (designed) fs.rmSync(designed.file, { force: true });
+  designed = { file, description: clean };
+  return file;
+}
+
+// Bewaart de laatst ontworpen stem onder een naam.
+function keepVoice(name) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+  if (!designed || !fs.existsSync(designed.file)) return { error: 'animDesignFirst' };
+  if (!clean) return { error: 'animDesignNoName' };
+  const id = `custom-${randomUUID()}`;
+  fs.mkdirSync(customDir(), { recursive: true });
+  fs.copyFileSync(designed.file, path.join(customDir(), `${id}.wav`));
+  fs.writeFileSync(path.join(customDir(), `${id}.json`), JSON.stringify({ id, name: clean, description: designed.description, gender: null, accent: null, createdAt: Date.now() }));
+  fs.rmSync(designed.file, { force: true });
+  designed = null;
+  return { error: null, id };
+}
+
+function removeVoice(id) {
+  const voice = find(id);
+  if (!voice?.custom) return;
+  fs.rmSync(path.join(customDir(), `${id}.json`), { force: true });
+  fs.rmSync(path.join(customDir(), `${id}.wav`), { force: true });
+}
+
+// ---------- WAV ----------
+// 16-bits mono of stereo; stereo wordt mono.
+
+function readWave(file) {
+  const data = fs.readFileSync(file);
+  let offset = 12;
+  let format = null;
+  while (offset + 8 <= data.length) {
+    const id = data.toString('ascii', offset, offset + 4);
+    const size = data.readUInt32LE(offset + 4);
+    const body = offset + 8;
+    if (id === 'fmt ') format = { channels: data.readUInt16LE(body + 2), rate: data.readUInt32LE(body + 4), bits: data.readUInt16LE(body + 14) };
+    if (id === 'data' && format?.bits === 16) {
+      const count = Math.floor(Math.min(size, data.length - body) / 2 / format.channels);
+      const samples = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        let sum = 0;
+        for (let c = 0; c < format.channels; c++) sum += data.readInt16LE(body + (i * format.channels + c) * 2);
+        samples[i] = sum / format.channels / 32768;
+      }
+      return { samples, rate: format.rate };
+    }
+    offset = body + size + (size % 2);
+  }
+  throw new Error(`Geen 16-bits WAV: ${path.basename(file)}`);
+}
+
+function writeWave(file, samples, rate) {
+  const data = Buffer.alloc(44 + samples.length * 2);
+  data.write('RIFF', 0, 'ascii');
+  data.writeUInt32LE(36 + samples.length * 2, 4);
+  data.write('WAVEfmt ', 8, 'ascii');
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20);
+  data.writeUInt16LE(1, 22);
+  data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate * 2, 28);
+  data.writeUInt16LE(2, 32);
+  data.writeUInt16LE(16, 34);
+  data.write('data', 36, 'ascii');
+  data.writeUInt32LE(samples.length * 2, 40);
+  for (let i = 0; i < samples.length; i++) data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), 44 + i * 2);
+  fs.writeFileSync(file, data);
+}
 
 // ---------- Tekst die het model kan uitspreken ----------
 
@@ -184,7 +304,7 @@ async function open(voice, { signal, onPercent, workDir }) {
     create: () => engine().OfflineTts.createAsync({
       model: {
         kokoro: {
-          model: path.join(dir, 'model.int8.onnx'), voices: path.join(dir, 'voices.bin'), tokens: path.join(dir, 'tokens.txt'),
+          model: path.join(dir, 'model.onnx'), voices: path.join(dir, 'voices.bin'), tokens: path.join(dir, 'tokens.txt'),
           // Een lege extra woordenlijst laat de stem na het eerste woord stoppen; alleen meegeven als er iets in staat.
           lexicon: [path.join(dir, `lexicon-${voice.accent}-en.txt`), ...(fs.statSync(extra, { throwIfNoEntry: false })?.size > 2 ? [extra] : [])].join(','),
         },
@@ -202,6 +322,53 @@ async function say(tts, voice, text, speed) {
   return { samples: audio.samples, rate: audio.sampleRate };
 }
 
+// Geeft een functie die alle zinnen inspreekt op een snelheid (1 is normaal).
+async function kokoroSynth(voice, texts, { signal, onPercent, workDir }) {
+  const model = await open(voice, { signal, onPercent, workDir });
+  const unknown = extraLexicon(texts, model.dir, voice.accent, model.extra);
+  if (unknown.length) console.error('Woorden die de stem niet kent:', unknown.join(', '));
+  signal?.throwIfAborted();
+  const tts = await model.create();
+  return async (speed) => {
+    const spoken = [];
+    for (const text of texts) {
+      signal?.throwIfAborted();
+      spoken.push(await say(tts, voice, text, speed));
+    }
+    return spoken;
+  };
+}
+
+// Qwen spreekt alles in een keer in. Sneller praten kan het niet zelf; dat doet ffmpeg zonder de toonhoogte te veranderen.
+async function qwenSynth(voice, texts, { signal, workDir }) {
+  const outDir = path.join(workDir, `stem-${randomUUID()}`);
+  let spoken;
+  try {
+    spoken = (await qwen.speak(texts, voice, { signal, outDir })).map(readWave);
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+  return async (speed) => {
+    if (speed === 1) return spoken;
+    const { ffmpeg } = await tools.ffmpeg({ signal, onPercent: () => {} });
+    const faster = [];
+    for (const audio of spoken) faster.push(await stretch(ffmpeg, audio, speed, workDir, signal));
+    return faster;
+  };
+}
+
+async function stretch(ffmpeg, { samples, rate }, speed, workDir, signal) {
+  const [from, to] = ['in', 'uit'].map((name) => path.join(workDir, `tempo-${randomUUID()}-${name}.wav`));
+  try {
+    writeWave(from, samples, rate);
+    await run(ffmpeg, ['-v', 'error', '-y', '-i', from, '-filter:a', `atempo=${speed.toFixed(3)}`, '-ar', String(rate), '-ac', '1', '-c:a', 'pcm_s16le', to], { signal });
+    return readWave(to);
+  } finally {
+    fs.rmSync(from, { force: true });
+    fs.rmSync(to, { force: true });
+  }
+}
+
 // Spreekt de zinnen in en zet ze op hun plek in de tijd. Past het niet, dan praat de stem iets sneller.
 // Geeft { file, lines } terug: lines met de echte begin- en eindtijd van elke zin.
 async function speak(narration, voiceId, duration, { signal, onPercent, workDir, target }) {
@@ -212,20 +379,13 @@ async function speak(narration, voiceId, duration, { signal, onPercent, workDir,
     .filter(({ text }) => /[a-z]/i.test(text))
     .sort((a, b) => a.start - b.start);
   if (!lines.length) return null;
-  const model = await open(voice, { signal, onPercent, workDir });
-  const unknown = extraLexicon(lines.map(({ text }) => text), model.dir, voice.accent, model.extra);
-  if (unknown.length) console.error('Woorden die de stem niet kent:', unknown.join(', '));
-  signal?.throwIfAborted();
-  const tts = await model.create();
+  const texts = lines.map(({ text }) => text);
+  const synth = voice.engine === 'qwen' ? await qwenSynth(voice, texts, { signal, workDir }) : await kokoroSynth(voice, texts, { signal, onPercent, workDir });
   let speed = 1;
   let spoken;
   let placed;
   for (let attempt = 0; attempt < 2; attempt++) {
-    spoken = [];
-    for (const line of lines) {
-      signal?.throwIfAborted();
-      spoken.push({ ...line, ...(await say(tts, voice, line.text, speed)) });
-    }
+    spoken = (await synth(speed)).map((audio, i) => ({ ...lines[i], ...audio }));
     placed = place(spoken, duration);
     const overrun = placed.at(-1).end - (duration - END_MARGIN);
     if (overrun <= 0 || speed >= MAX_SPEED) break;
@@ -247,7 +407,7 @@ async function speak(narration, voiceId, duration, { signal, onPercent, workDir,
   // Zachtjes uitfaden als de laatste zin toch over het einde loopt.
   const fade = Math.round(0.15 * rate);
   for (let i = 0; i < fade; i++) total[total.length - 1 - i] *= i / fade;
-  engine().writeWave(target, { samples: total, sampleRate: rate });
+  writeWave(target, total, rate);
   return { file: target, lines: placed.map(({ start, end, text }) => ({ start: round(start), end: round(Math.min(end, duration)), text })) };
 }
 
@@ -289,13 +449,15 @@ function place(spoken, duration) {
 async function sample(voiceId, { signal, onPercent, workDir }) {
   const voice = find(voiceId);
   if (!voice) throw new Error('Onbekende stem');
+  // Van een Qwen-stem is de referentieopname zelf het voorbeeld; daar is geen videokaart voor nodig.
+  if (voice.engine === 'qwen') return voice.ref;
   const model = await open(voice, { signal, onPercent, workDir });
   extraLexicon([SAMPLE_TEXT], model.dir, voice.accent, model.extra);
   const tts = await model.create();
   const { samples, rate } = await say(tts, voice, SAMPLE_TEXT, 1);
   const target = path.join(workDir, `voorbeeld-${voice.id}.wav`);
-  engine().writeWave(target, { samples, sampleRate: rate });
+  writeWave(target, samples, rate);
   return target;
 }
 
-module.exports = { VOICES, find, speak, sample, normalize, derive, place };
+module.exports = { list, find, speak, sample, designVoice, keepVoice, removeVoice, normalize, derive, place, readWave, writeWave };

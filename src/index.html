@@ -283,6 +283,18 @@
                   <select id="anim-voice"></select>
                   <button id="anim-listen" type="button" data-t="animListen"></button>
                 </div>
+                <div class="row">
+                  <button id="anim-design-open" type="button" data-t="animDesignOpen"></button>
+                  <button id="anim-voice-remove" type="button" data-t="animVoiceRemove" hidden></button>
+                </div>
+                <div id="anim-qwen" hidden>
+                  <p id="anim-qwen-text" class="note"></p>
+                  <i class="meter" hidden><i></i></i>
+                  <div class="row">
+                    <button id="anim-qwen-install" type="button" class="primary"></button>
+                    <button id="anim-qwen-cancel" type="button" data-t="clipCancel" hidden></button>
+                  </div>
+                </div>
                 <label id="anim-captions-row" class="check"><input type="checkbox" id="anim-captions" checked><span data-t="animCaptions"></span></label>
                 <p id="anim-voice-hint" class="note"></p>
                 <audio id="anim-sample" hidden></audio>
@@ -359,6 +371,31 @@
           </div>
         </div>
       </section>
+
+      <dialog id="anim-design" aria-labelledby="anim-design-title">
+        <form method="dialog">
+          <h2 id="anim-design-title" data-t="animDesignTitle"></h2>
+          <p class="note" data-t="animDesignHint"></p>
+          <label for="anim-design-text" class="legend" data-t="animDesignDescribe"></label>
+          <textarea id="anim-design-text" rows="4" maxlength="500"></textarea>
+          <div id="anim-design-examples" class="row"></div>
+          <div class="row">
+            <button id="anim-design-try" type="button" class="primary" data-t="animDesignTry"></button>
+          </div>
+          <p id="anim-design-status" class="note" role="status"></p>
+          <i class="meter" hidden><i></i></i>
+          <audio id="anim-design-audio" controls hidden></audio>
+          <div id="anim-design-save" hidden>
+            <label for="anim-design-name" class="legend" data-t="animDesignName"></label>
+            <input id="anim-design-name" type="text" maxlength="40">
+          </div>
+          <span id="anim-design-error" class="note error" role="alert"></span>
+          <div class="row">
+            <button value="close" data-t="animDesignClose"></button>
+            <button id="anim-design-keep" type="button" class="primary" data-t="animDesignKeep" hidden></button>
+          </div>
+        </form>
+      </dialog>
 
       <dialog id="anim-dialog" aria-labelledby="anim-dialog-title">
         <form method="dialog">

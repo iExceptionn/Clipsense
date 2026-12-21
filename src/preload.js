@@ -52,6 +52,12 @@ contextBridge.exposeInMainWorld('clipsense', {
     remove: (id) => ipcRenderer.invoke('animator:remove', id),
     voices: () => ipcRenderer.invoke('animator:voices'),
     voiceSample: (id) => ipcRenderer.invoke('animator:voice-sample', id),
+    qwenStatus: () => ipcRenderer.invoke('animator:qwen-status'),
+    qwenInstall: () => ipcRenderer.invoke('animator:qwen-install'),
+    qwenCancel: () => ipcRenderer.invoke('animator:qwen-cancel'),
+    designVoice: (description) => ipcRenderer.invoke('animator:voice-design', description),
+    keepVoice: (name) => ipcRenderer.invoke('animator:voice-keep', name),
+    removeVoice: (id) => ipcRenderer.invoke('animator:voice-remove', id),
     onEvent: (callback) => ipcRenderer.on('animator:event', (_event, data) => callback(data)),
   },
   // UPLOAD
