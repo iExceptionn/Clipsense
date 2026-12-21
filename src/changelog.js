@@ -4,19 +4,25 @@ const CHANGELOG = [
   {
     version: '0.9.0',
     date: '2026-12-21',
-    title: { en: 'You decide how much AI helps', nl: 'Jij bepaalt hoeveel AI helpt' },
+    title: { en: 'You decide how much AI helps, and post to TikTok', nl: 'Jij bepaalt hoeveel AI helpt, en plaats op TikTok' },
     changes: {
       en: [
         'Choose on your profile how much AI helps: fully local, light, heavy or fully by AI.',
         'Fully local finds clips without using any of your Claude limit.',
         'Choose which version of Claude and ChatGPT you use.',
         'If you cancel searching again, your clips stay where they are.',
+        'New, in beta: post your videos to TikTok. Clipsense fills in the upload page, you click Post yourself.',
+        'Animations show which AI is working, and you choose right there how much it may do. Light help uses far less of your limit.',
+        'Test: titles from a free AI on your own PC with Ollama, for fully local.',
       ],
       nl: [
         'Kies op je profiel hoeveel AI helpt: helemaal lokaal, licht, zwaar of volledig door AI.',
         'Helemaal lokaal vindt clips zonder iets van je Claude-limiet te gebruiken.',
         'Kies welke versie van Claude en ChatGPT je gebruikt.',
         'Annuleer je opnieuw zoeken, dan blijven je clips gewoon staan.',
+        'Nieuw, in beta: plaats je video\'s op TikTok. Clipsense vult de uploadpagina in, op Plaatsen klik je zelf.',
+        'Animaties laten zien welke AI bezig is, en je kiest daar meteen hoeveel hij mag doen. Lichte hulp gebruikt veel minder van je limiet.',
+        'Proef: titels van een gratis AI op je eigen pc met Ollama, bij helemaal lokaal.',
       ],
     },
   },

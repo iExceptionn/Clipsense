@@ -61,8 +61,12 @@
 
   // ---------- Opbouw ----------
 
-  const tab = button('upTab', () => { showPage('upload'); refresh(); }, 'tab');
+  // Nog niet getest met een echt TikTok-account, dus net als Animaties met BETA erbij.
+  const tab = element('button', 'tab');
+  tab.type = 'button';
   tab.id = 'nav-upload';
+  tab.onclick = () => { showPage('upload'); refresh(); };
+  tab.append(translated('span', 'upTab'), ' ', element('span', 'beta', 'BETA'));
   $('nav-animator').after(tab);
   PAGES.push('upload');
 

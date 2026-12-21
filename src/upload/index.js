@@ -158,7 +158,8 @@ function start(getWindow) {
   load();
   notify = (event) => {
     const window = getWindow();
-    if (window && !window.isDestroyed()) window.webContents.send('upload:event', event);
+    // Tijdens het afsluiten kan het venster al weg zijn terwijl een upload nog afrondt.
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('upload:event', event);
   };
   const handle = (channel, action) => ipcMain.handle(`upload:${channel}`, (_event, ...args) => action(...args));
   handle('state', () => ({ accounts: store.accounts, uploads: [...store.uploads].reverse() }));

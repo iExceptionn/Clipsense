@@ -94,7 +94,14 @@ function usageTracker(job) {
   };
 }
 
-const withUsage = (engine, question) => ({ ...question, onUsage: (usage) => current?.tracker.add(engine, usage) });
+// Onthoudt ook welke AI nu werkt, zodat de voortgang de juiste naam toont.
+function withUsage(engine, question) {
+  if (current && current.engine !== engine) {
+    current.engine = engine;
+    sendProgress();
+  }
+  return { ...question, onUsage: (usage) => current?.tracker.add(engine, usage) };
+}
 const askClaude = (question) => (viaSubscription() ? claudeCode.ask : claude.ask)(withUsage('claude', question));
 
 // Met een gekoppeld ChatGPT-abonnement gaat de vraag naar ChatGPT, anders naar Claude. Lukt het
@@ -143,14 +150,16 @@ function view(project) {
     versions: project.versions.map(({ id, request, usage }) => ({ id, request, usage: usage ?? null })),
     video: version && pathToFileURL(file(project.id, `${version.id}.mp4`)).href,
     thumbnail: version && pathToFileURL(file(project.id, `${version.id}.jpg`)).href,
-    progress: current?.id === project.id ? { step: current.step, percent: current.percent, usage: current.usage } : null,
+    progress: current?.id === project.id ? { step: current.step, percent: current.percent, usage: current.usage, engine: current.engine } : null,
   };
 }
 
 const list = () => [...projects.values()].sort((a, b) => b.createdAt - a.createdAt).map(view);
 const changed = () => notify({ type: 'changed' });
 
-const sendProgress = () => notify({ type: 'progress', id: current.id, progress: { step: current.step, percent: current.percent, usage: current.usage } });
+const sendProgress = () => notify({
+  type: 'progress', id: current.id, progress: { step: current.step, percent: current.percent, usage: current.usage, engine: current.engine },
+});
 
 function progress(step, percent = null) {
   if (current.step === step && current.percent === percent) return;
@@ -244,7 +253,7 @@ async function make(project, signal) {
 
 async function start(project) {
   const controller = new AbortController();
-  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage() };
+  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage(), engine: chatgpt.getState().status === 'ready' ? 'chatgpt' : 'claude' };
   current.tracker = usageTracker(current);
   Object.assign(project, { status: 'working', error: null });
   save(project);
@@ -359,7 +368,10 @@ async function remove(id) {
 module.exports = {
   start(getWindow) {
     load();
-    notify = (event) => getWindow()?.webContents.send('animator:event', event);
+    notify = (event) => {
+      const window = getWindow();
+      if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('animator:event', event);
+    };
     const handle = (channel, action) => ipcMain.handle(`animator:${channel}`, (_event, ...args) => action(...args));
     handle('list', list);
     handle('create', create);

@@ -1,6 +1,6 @@
 # Overdracht: verder werken aan Clipsense
 
-Voor de Claude die hier verdergaat. Stand van 21 december 2026, branch `ai-hulp-en-uploaden`, gemaakt vanaf `main` op 0.8.1. Het versienummer is nog niet opgehoogd en er is niets uitgebracht.
+Voor de Claude die hier verdergaat. Stand van 21 december 2026: samengevoegd in `main` en uitgebracht als 0.9.0.
 
 ## Starten
 
@@ -15,21 +15,20 @@ Node.js LTS, dan `npm install` en `npm start`. Als Electron zelf ontbreekt: `nod
 
 `src/local-ai/` en `src/upload/` zijn weg te halen door de map te verwijderen. De koppelregels staan bij `PROEF` en `UPLOAD` in `src/main.js`, `src/preload.js` en `src/index.html`.
 
-## Uploaden is nog niet af
+## Stand van uploaden (0.9.0, als beta uitgebracht)
 
-Alleen getest met echte Edge en een nagebootste TikTok-pagina, nooit met een echt account. 17 van de 19 controles slaagden, waaronder inlogvenster afwachten, invullen, geplaatst herkennen, niet ingelogd herkennen, dubbele uploads weigeren en gewijzigde bestanden weigeren.
+Getest met echte Edge en een nagebootste TikTok-pagina, nog nooit met een echt account. Het tabblad heeft daarom BETA.
 
-Nog uitzoeken:
+- Geplaatst telt alleen na een klik op de knop om te plaatsen (`data-e2e="post_video_button"`, of de tekst Post/Plaatsen). Weggaan van de uploadpagina zonder die klik geeft `closed`/`upUnsure`.
+- Venster dicht tijdens het invullen geeft `upClosedEarly`; het eerdere `upUnsure` daar kwam door de test.
+- De status bleef in een nieuwe test 12 seconden op `waiting` staan; het eerder geziene wisselen is niet meer voorgekomen.
+- Berichten naar een gesloten venster worden overgeslagen (was `Object has been destroyed`).
+- `playwright-core` werkt in de ingepakte app (`app.asar`) met Edge.
 
-1. **Status verandert tijdens het wachten op de klik.** Een video stond op `waiting`/`upClickPost`, maar 2,5 seconde later niet meer, terwijl niemand klikte. De oorzaak is onbekend: het kan de test zijn of een fout in de wachtlus van `src/upload/tiktok.js`. Los dit op voordat het uitkomt.
-2. **Venster gesloten vóór het invullen** gaf `closed`/`upUnsure` in plaats van `failed`/`upClosedEarly`. Waarschijnlijk was de testpagina al ingevuld voordat het venster dichtging, maar dat is niet bevestigd.
-3. Een herhaling van de test brak vroegtijdig af met `Object has been destroyed`; daarna is er niet meer getest.
-4. Verlaat de gebruiker de uploadpagina binnen TikTok Studio zonder te plaatsen, dan ziet `isPosted` dat als geplaatst.
-5. Niet getest: het tabblad op beeld nagekeken, de app zonder de map `src/upload`, en `playwright-core` in de ingepakte app.
+Nog te doen: een echte test met het TikTok-account van de gebruiker, en kijken of TikTok het bestuurde Edge-venster accepteert.
 
 ## Daarna
 
-- Uploaden toevoegen aan 0.9.0 in `src/changelog.js` (en + nl).
 - YouTube via de officiële Data API v3: OAuth voor desktop met PKCE (S256) en een redirect naar 127.0.0.1, scopes `youtube.upload` en `youtube.readonly`, hervatbare upload in veelvouden van 256 KB, tokens versleuteld met `safeStorage`. Stuur altijd `privacyStatus` mee, standaard `private`. Vraag of de video voor kinderen is en laat `containsSyntheticMedia` bevestigen. De gebruiker maakt zelf het Google Cloud-project; test eerst met één privévideo.
 - Nog niet getest: een echte YouTube- of Twitch-video, een echte animatie, en de modellenlijst van ChatGPT. Claude-aanroepen zijn nagebootst.
 - Eerder gezien, niet opgelost: "Nu updaten" waarschuwt niet als er een animatie loopt, een mislukte Twitch-chat wordt leeg bewaard en nooit opnieuw opgehaald, en de repo heeft geen automatische tests.

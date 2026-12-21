@@ -49,11 +49,18 @@ async function waitUntilClosed(profile, onStatus) {
   await wait(1500);
 }
 
-// Na het plaatsen gaat TikTok Studio van de uploadpagina naar de lijst met video's.
-function isPosted(address) {
-  const { pathname } = new URL(address);
-  return pathname.startsWith('/tiktokstudio') && !pathname.includes('/upload');
-}
+const onUploadPage = (address) => new URL(address).pathname.includes('/upload');
+
+// Meldt een klik op de knop om te plaatsen. Weggaan van de uploadpagina zonder die klik is dus niet geplaatst.
+// TikTok gebruikt data-e2e="post_video_button"; de tekst is een reserve als dat verandert.
+const WATCH_POST = `document.addEventListener('click', (event) => {
+  const button = event.target instanceof Element && event.target.closest('button');
+  if (!button || button.disabled) return;
+  const label = (button.textContent || '').trim();
+  if (/post_video|post-video/i.test(button.dataset.e2e || '') || /^(post|plaatsen|posten|publiceren|publish)$/i.test(label)) window.clipsensePostClicked?.();
+}, true);`;
+// Na de klik: zo lang mag TikTok erover doen om het plaatsen te bevestigen.
+const AFTER_POST_MS = 2 * 60_000;
 
 let context = null;
 
@@ -68,6 +75,9 @@ async function upload({ profile, file, caption }, onStatus) {
   let ready = false;
   try {
     context = await chromium.launchPersistentContext(profile, { channel: 'msedge', headless: false, viewport: null, args: ['--start-maximized'] });
+    let clickedAt = null;
+    await context.exposeBinding('clipsensePostClicked', () => { clickedAt ??= Date.now(); });
+    await context.addInitScript(WATCH_POST);
     const page = context.pages()[0] ?? await context.newPage();
     await page.goto(UPLOAD_URL, { waitUntil: 'domcontentloaded', timeout: OPEN_TIMEOUT_MS });
     // TikTok stuurt pas na het laden door naar de inlogpagina.
@@ -95,11 +105,15 @@ async function upload({ profile, file, caption }, onStatus) {
     const deadline = Date.now() + USER_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (page.isClosed()) return 'closed';
-      if (isPosted(page.url())) {
+      // Geplaatst: na de klik weg van de uploadpagina, of het invulveld is weg omdat TikTok klaar is.
+      const left = !onUploadPage(page.url());
+      if (clickedAt && (left || await editor.count() === 0)) {
         // Laat TikTok het plaatsen afronden voordat het venster sluit.
         await wait(3000);
         return 'done';
       }
+      // Weg zonder klik, of de klik leverde niets op: niet zeker, de gebruiker kijkt zelf.
+      if (left || (clickedAt && Date.now() - clickedAt > AFTER_POST_MS)) return 'closed';
       await wait(1000);
     }
     return 'closed';

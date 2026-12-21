@@ -10,7 +10,10 @@ const animatorPage = (() => {
 
   const open = () => items.find(({ id }) => id === openId) ?? null;
   const checked = (name) => document.querySelector(`[name=${name}]:checked`).value;
-  const stepName = ({ step, percent }) => (step ? t(`step${step[0].toUpperCase()}${step.slice(1)}`) + (percent === null ? '' : ` ${percent}%`) : t('clipWorking'));
+  const AI_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT' };
+  const stepName = ({ step, percent, engine }) => (step
+    ? t(`step${step[0].toUpperCase()}${step.slice(1)}`, { ai: AI_NAMES[engine] ?? 'AI' }) + (percent == null ? '' : ` ${percent}%`)
+    : t('clipWorking'));
 
   function row(item) {
     const entry = element('li');
@@ -83,7 +86,7 @@ const animatorPage = (() => {
     const [from, to] = RANGE[progress.step] ?? [0, 0];
     $('anim-progress').querySelector('.meter > i').style.width = `${from + ((to - from) * (progress.percent ?? 0)) / 100}%`;
     const usage = usageText(progress.usage);
-    $('anim-usage').textContent = usage ? t('animUsageLive', { usage }) : t('animUsageNone');
+    $('anim-usage').textContent = usage ? t('animUsageLive', { usage }) + (progress.usage?.limits ? ` ${t('animUsageShared')}` : '') : t('animUsageNone');
   }
 
   function renderView() {
@@ -97,9 +100,10 @@ const animatorPage = (() => {
     if (item.video && video.src !== item.video) video.src = item.video;
     if (!item.video) video.removeAttribute('src');
     if (working) renderProgress(item);
-    const used = !working && usageText(item.versions.find(({ id }) => id === item.current)?.usage);
+    const usage = item.versions.find(({ id }) => id === item.current)?.usage;
+    const used = !working && usageText(usage);
     $('anim-used').hidden = !used;
-    $('anim-used').textContent = used ? t('animUsageDone', { usage: used }) : '';
+    $('anim-used').textContent = used ? t('animUsageDone', { usage: used }) + (usage.limits ? ` ${t('animUsageShared')}` : '') : '';
     $('anim-failed').hidden = item.status !== 'error';
     $('anim-failed').querySelector('p').textContent = item.status === 'error' ? t(item.error) : '';
     $('anim-change').hidden = working || !item.video;
@@ -122,6 +126,8 @@ const animatorPage = (() => {
     const ai = state.chatgpt?.status === 'ready' ? 'ChatGPT' : 'Claude';
     $('anim-beta').textContent = t('animBeta', { ai });
     $('anim-cost').textContent = state.aiHelp === 'local' ? t('animLocal') : t('animCost', { ai });
+    const level = state.aiHelp[0].toUpperCase() + state.aiHelp.slice(1);
+    $('anim-help-hint').textContent = t(`ai${level}Anim`);
     const item = open();
     if (!item) openId = null;
     $('anim-list').replaceChildren(...items.map(row));

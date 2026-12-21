@@ -5,7 +5,7 @@ const aiSettings = (() => {
   const option = (value, text) => Object.assign(element('option', '', text), { value });
 
   function render() {
-    for (const input of document.querySelectorAll('[name=ai-help], [name=new-help]')) input.checked = input.value === state.aiHelp;
+    for (const input of document.querySelectorAll('[name=ai-help], [name=new-help], [name=anim-help]')) input.checked = input.value === state.aiHelp;
     const level = state.aiHelp[0].toUpperCase() + state.aiHelp.slice(1);
     $('mode-hint').textContent = t(`ai${level}Clips`);
 
@@ -36,7 +36,7 @@ const aiSettings = (() => {
     state = await api.saveAi(changes);
     renderState();
   }
-  for (const input of document.querySelectorAll('[name=ai-help], [name=new-help]')) input.onchange = () => save({ aiHelp: input.value });
+  for (const input of document.querySelectorAll('[name=ai-help], [name=new-help], [name=anim-help]')) input.onchange = () => save({ aiHelp: input.value });
   $('claude-model').onchange = () => save({ claudeModel: $('claude-model').value });
   $('chatgpt-model').onchange = () => save({ chatgptModel: $('chatgpt-model').value });
 

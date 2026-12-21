@@ -50,7 +50,10 @@ async function remove(id) {
 
 function start(getWindow) {
   library.load();
-  jobs.start((event) => getWindow()?.webContents.send('clipper:event', event));
+  jobs.start((event) => {
+    const window = getWindow();
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('clipper:event', event);
+  });
   const handle = (channel, action) => ipcMain.handle(`clipper:${channel}`, (_event, ...args) => action(...args));
   const view = (id) => ({ ...library.details(id), progress: jobs.getProgress(id) });
 
