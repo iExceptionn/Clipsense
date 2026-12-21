@@ -330,6 +330,10 @@ const animatorPage = (() => {
   $('anim-engine').value = localStorage.getItem('animEngine') ?? 'auto';
   $('anim-captions').checked = localStorage.getItem('animCaptions') !== '0';
   $('anim-engine').onchange = render;
+  // Bij 30 seconden en langer: zeggen dat het meer tijd en tokens kost.
+  for (const input of document.querySelectorAll('input[name="anim-length"]')) {
+    input.onchange = () => { $('anim-length-hint').hidden = Number(checked('anim-length')) <= 20; };
+  }
   $('anim-voice').onchange = () => {
     sample.pause();
     renderChoices();

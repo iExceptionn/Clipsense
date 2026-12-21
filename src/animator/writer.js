@@ -61,6 +61,16 @@ A natural English voice reads your narration over the video. Write it as narrati
 - Keep the music lower and calmer under the voice and let effects support it; Clipsense ducks the music while the voice speaks.${shown}${spoken}`;
 }
 
+// Een lange video heeft opbouw nodig; anders rekt de AI één idee uit.
+function longRules(duration) {
+  if (duration <= 20) return '';
+  const scenes = duration >= 60 ? '5 to 8' : '3 to 5';
+  return `
+
+## A longer video
+This video is ${duration} seconds, so plan it as ${scenes} scenes that each show something new: a strong opening, a middle that develops, and an ending that lands. Use clear transitions between scenes (a camera move, a wipe, a match cut, a colour change) and keep something moving at every moment. Build each scene from a time window so it can be drawn for any \`time\` directly. Let the music develop with the scenes instead of looping one bar.`;
+}
+
 function rules(spec) {
   const { size: [width, height], duration, images, language, voice } = spec;
   return `You are an outstanding motion designer who writes animations as code. Clipsense plays your code frame by frame and records it as a video of ${width}x${height} pixels, ${duration} seconds, 30 frames per second, with stereo sound${voice ? ' and a voice-over' : ''}.
@@ -93,7 +103,7 @@ export async function sound({ audio, duration, kit }) {}   // schedules all musi
 - When the request asks for something realistic or cartoon-like, use three.js with soft shadows, several lights, ACES tone mapping, rounded geometry, fitting materials, reflections from RoomEnvironment, depth fog, subtle bloom or depth of field where it helps, and a camera that moves with purpose. Get as close as code allows.
 - Text is large, sharp, high in contrast and stays at least 6% from the edges. Measure text and fit it, so it never overflows or overlaps. Keep every line on screen long enough to read.
 - Sound is half of the experience. Write a short piece of music that fits the subject and the mood: a few layers such as a bass, chords or a pad, a melody and drums built from noise and pitched sine waves, in one key and one tempo. Time the beats and the musical phrases to the beats of the picture, and let sound effects land exactly on visible events: a whoosh on a fast movement, an impact when something lands, a soft click or pop when text appears, a rise before the ending and a clear final hit or chord. Shape every sound with envelopes and filters so it is warm and pleasant, never raw square-wave beeps or harsh noise. Keep the mix clean with headroom; Clipsense sets the loudness. Leave out the sound export only when the user asks for silence. ${voice ? 'The voice-over is added separately' : 'There is no voice'}: never try to imitate speech or singing in the sound export.
-- The user's words and language lead. Any text you add yourself, and the title, is in ${voice ? 'English' : `${language === 'nl' ? 'Dutch' : 'English'} unless the request is written in another language`}. Never invent facts, figures, quotes or contact details.${narrationRules(spec)}`;
+- The user's words and language lead. Any text you add yourself, and the title, is in ${voice ? 'English' : `${language === 'nl' ? 'Dutch' : 'English'} unless the request is written in another language`}. Never invent facts, figures, quotes or contact details.${longRules(duration)}${narrationRules(spec)}`;
 }
 
 const request = (value) => `## The request of the user\n${value}`;

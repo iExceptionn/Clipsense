@@ -16,7 +16,7 @@ const recorder = require('./recorder');
 const voice = require('./voice');
 const writer = require('./writer');
 
-const DURATIONS = [5, 10, 20];
+const DURATIONS = [5, 10, 20, 30, 60];
 // auto: ChatGPT als die gekoppeld is, anders Claude. Een eigen keuze wordt nooit stilletjes vervangen.
 const ENGINES = ['auto', 'chatgpt', 'claude'];
 const MAX_REQUEST = 4000;

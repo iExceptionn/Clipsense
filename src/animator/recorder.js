@@ -131,7 +131,8 @@ async function open({ code, size: [width, height], duration, imageFiles, narrati
   };
   // Het geluid als ruwe 16-bits stereo op 48 kHz, of null als de animatie geen geluid maakt.
   const sound = async () => {
-    const data = await call(`window.sound(${JSON.stringify({ duration, sampleRate: SAMPLE_RATE })})`, SOUND_TIMEOUT_MS);
+    // Een lange video heeft meer geluid om te berekenen.
+    const data = await call(`window.sound(${JSON.stringify({ duration, sampleRate: SAMPLE_RATE })})`, Math.max(SOUND_TIMEOUT_MS, duration * 3000));
     return typeof data === 'string' ? Buffer.from(data, 'base64') : null;
   };
   return { frame, sound, close };
