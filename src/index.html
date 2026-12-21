@@ -246,30 +246,80 @@
 
       <section id="anim-start">
         <form id="anim-form">
-          <h1 class="display" data-t="animTitle"></h1>
-          <p class="note" id="anim-beta"></p>
-          <div>
-            <label for="anim-request" class="legend" data-t="animRequest"></label>
-            <textarea id="anim-request" rows="4" maxlength="4000" aria-describedby="anim-form-error"></textarea>
-            <div id="anim-examples" class="row"></div>
+          <div class="anim-main">
+            <h1 class="display" data-t="animTitle"></h1>
+            <p class="note" id="anim-beta"></p>
+            <div>
+              <label for="anim-request" class="legend" data-t="animRequest"></label>
+              <textarea id="anim-request" rows="5" maxlength="4000" aria-describedby="anim-form-error"></textarea>
+              <div id="anim-examples" class="row"></div>
+            </div>
+            <div class="anim-images">
+              <span class="legend" data-t="animImages"></span>
+              <div class="row">
+                <button id="anim-pick" type="button" data-t="animPick"></button>
+                <button id="anim-clear" type="button" data-t="animClear" hidden></button>
+              </div>
+              <p id="anim-images" class="note"></p>
+            </div>
+            <span id="anim-form-error" class="note error" role="alert"></span>
+            <div class="anim-go">
+              <button type="submit" class="primary big" data-t="animMake"></button>
+              <p class="note" id="anim-cost"></p>
+              <p class="note" id="anim-average" hidden></p>
+            </div>
           </div>
-          <div class="choices">
-            <fieldset>
-              <legend data-t="clipFormat"></legend>
-              <div class="formats">
-                <label><input type="radio" name="anim-format" value="9:16" checked><span><i class="shape tall"></i><b data-t="clipTall"></b><small>TikTok, Shorts</small></span></label>
-                <label><input type="radio" name="anim-format" value="1:1"><span><i class="shape square"></i><b data-t="clipSquare"></b><small>Instagram</small></span></label>
-                <label><input type="radio" name="anim-format" value="16:9"><span><i class="shape wide"></i><b data-t="clipWide"></b><small>YouTube</small></span></label>
+
+          <div class="anim-settings">
+            <section class="anim-card" aria-labelledby="anim-card-video">
+              <h2 id="anim-card-video" data-t="animCardVideo"></h2>
+              <fieldset>
+                <legend data-t="clipFormat"></legend>
+                <div class="formats">
+                  <label><input type="radio" name="anim-format" value="9:16" checked><span><i class="shape tall"></i><b data-t="clipTall"></b><small>TikTok, Shorts</small></span></label>
+                  <label><input type="radio" name="anim-format" value="1:1"><span><i class="shape square"></i><b data-t="clipSquare"></b><small>Instagram</small></span></label>
+                  <label><input type="radio" name="anim-format" value="16:9"><span><i class="shape wide"></i><b data-t="clipWide"></b><small>YouTube</small></span></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend data-t="animLength"></legend>
+                <div class="segments">
+                  <label><input type="radio" name="anim-length" value="5"><span>5 sec</span></label>
+                  <label><input type="radio" name="anim-length" value="10" checked><span>10 sec</span></label>
+                  <label><input type="radio" name="anim-length" value="20"><span>20 sec</span></label>
+                </div>
+              </fieldset>
+            </section>
+
+            <section class="anim-card" aria-labelledby="anim-card-voice">
+              <h2 id="anim-card-voice" data-t="animCardVoice"></h2>
+              <div>
+                <label class="legend" for="anim-voice" data-t="animVoice"></label>
+                <div class="row">
+                  <select id="anim-voice"></select>
+                  <button id="anim-listen" type="button" data-t="animListen"></button>
+                </div>
               </div>
-            </fieldset>
-            <fieldset>
-              <legend data-t="animLength"></legend>
-              <div class="segments">
-                <label><input type="radio" name="anim-length" value="5"><span>5 sec</span></label>
-                <label><input type="radio" name="anim-length" value="10" checked><span>10 sec</span></label>
-                <label><input type="radio" name="anim-length" value="20"><span>20 sec</span></label>
+              <label id="anim-captions-row" class="check"><input type="checkbox" id="anim-captions" checked><span data-t="animCaptions"></span></label>
+              <div id="anim-qwen" hidden>
+                <p id="anim-qwen-text" class="note"></p>
+                <i class="meter" hidden><i></i></i>
+                <div class="row">
+                  <button id="anim-qwen-install" type="button" class="primary"></button>
+                  <button id="anim-qwen-cancel" type="button" data-t="clipCancel" hidden></button>
+                </div>
               </div>
-              <div class="mode">
+              <p id="anim-voice-hint" class="note"></p>
+              <div class="row">
+                <button id="anim-design-open" type="button" data-t="animDesignOpen"></button>
+                <button id="anim-voice-remove" type="button" data-t="animVoiceRemove" hidden></button>
+              </div>
+              <audio id="anim-sample" hidden></audio>
+            </section>
+
+            <section class="anim-card" aria-labelledby="anim-card-ai">
+              <h2 id="anim-card-ai" data-t="animCardAi"></h2>
+              <div>
                 <label class="legend" for="anim-engine" data-t="animEngine"></label>
                 <select id="anim-engine">
                   <option value="auto" data-t="animEngineAuto"></option>
@@ -277,29 +327,7 @@
                   <option value="claude">Claude</option>
                 </select>
               </div>
-              <div class="mode">
-                <label class="legend" for="anim-voice" data-t="animVoice"></label>
-                <div class="row">
-                  <select id="anim-voice"></select>
-                  <button id="anim-listen" type="button" data-t="animListen"></button>
-                </div>
-                <div class="row">
-                  <button id="anim-design-open" type="button" data-t="animDesignOpen"></button>
-                  <button id="anim-voice-remove" type="button" data-t="animVoiceRemove" hidden></button>
-                </div>
-                <div id="anim-qwen" hidden>
-                  <p id="anim-qwen-text" class="note"></p>
-                  <i class="meter" hidden><i></i></i>
-                  <div class="row">
-                    <button id="anim-qwen-install" type="button" class="primary"></button>
-                    <button id="anim-qwen-cancel" type="button" data-t="clipCancel" hidden></button>
-                  </div>
-                </div>
-                <label id="anim-captions-row" class="check"><input type="checkbox" id="anim-captions" checked><span data-t="animCaptions"></span></label>
-                <p id="anim-voice-hint" class="note"></p>
-                <audio id="anim-sample" hidden></audio>
-              </div>
-              <div class="mode" role="radiogroup" aria-labelledby="anim-help-label">
+              <div role="radiogroup" aria-labelledby="anim-help-label">
                 <span id="anim-help-label" class="legend" data-t="aiTitle"></span>
                 <div class="segments">
                   <label><input type="radio" name="anim-help" value="light"><span data-t="aiLightShort"></span></label>
@@ -308,20 +336,8 @@
                 </div>
                 <p id="anim-help-hint" class="note"></p>
               </div>
-              <div class="mode">
-                <span class="legend" data-t="animImages"></span>
-                <div class="row">
-                  <button id="anim-pick" type="button" data-t="animPick"></button>
-                  <button id="anim-clear" type="button" data-t="animClear" hidden></button>
-                </div>
-                <p id="anim-images" class="note"></p>
-              </div>
-            </fieldset>
+            </section>
           </div>
-          <span id="anim-form-error" class="note error" role="alert"></span>
-          <button type="submit" class="primary big" data-t="animMake"></button>
-          <p class="note" id="anim-cost"></p>
-          <p class="note" id="anim-average" hidden></p>
         </form>
       </section>
 
