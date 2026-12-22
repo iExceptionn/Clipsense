@@ -294,6 +294,84 @@
               </fieldset>
             </section>
 
+            <section class="anim-card" aria-labelledby="anim-card-style">
+              <h2 id="anim-card-style" data-t="animCardStyle"></h2>
+              <div>
+                <label class="legend" for="anim-theme" data-t="animTheme"></label>
+                <div class="row">
+                  <select id="anim-theme"></select>
+                  <button id="anim-theme-save" type="button" data-t="animThemeSave"></button>
+                  <button id="anim-theme-new" type="button" data-t="animThemeNew"></button>
+                  <button id="anim-theme-remove" type="button" data-t="animThemeRemove" hidden></button>
+                </div>
+                <div id="anim-theme-naming" class="row" hidden>
+                  <input id="anim-theme-name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+                  <button id="anim-theme-create" type="button" class="primary" data-t="animThemeSave"></button>
+                  <button id="anim-theme-cancel" type="button" data-t="clipCancel"></button>
+                </div>
+                <p id="anim-theme-note" class="note" data-t="animThemeHint"></p>
+              </div>
+              <div class="anim-pair">
+                <div>
+                  <label class="legend" for="anim-style" data-t="animStyle"></label>
+                  <select id="anim-style">
+                  <option value="auto" data-t="animStyleAuto"></option>
+                  <option value="paper" data-t="animStyle_paper"></option>
+                  <option value="swiss" data-t="animStyle_swiss"></option>
+                  <option value="neon" data-t="animStyle_neon"></option>
+                  <option value="clay" data-t="animStyle_clay"></option>
+                  <option value="isometric" data-t="animStyle_isometric"></option>
+                  <option value="chalk" data-t="animStyle_chalk"></option>
+                  <option value="mono" data-t="animStyle_mono"></option>
+                  <option value="comic" data-t="animStyle_comic"></option>
+                  <option value="watercolor" data-t="animStyle_watercolor"></option>
+                  <option value="pixel" data-t="animStyle_pixel"></option>
+                  <option value="blueprint" data-t="animStyle_blueprint"></option>
+                  <option value="cinematic" data-t="animStyle_cinematic"></option>
+                  <option value="kids" data-t="animStyle_kids"></option>
+                  <option value="brutalist" data-t="animStyle_brutalist"></option>
+                  </select>
+                </div>
+                <div>
+                  <label class="legend" for="anim-palette" data-t="animPalette"></label>
+                  <select id="anim-palette">
+                  <option value="" data-t="animMatchStyle"></option>
+                  <option value="warm" data-t="animPalette_warm"></option>
+                  <option value="cool" data-t="animPalette_cool"></option>
+                  <option value="pastel" data-t="animPalette_pastel"></option>
+                  <option value="dark" data-t="animPalette_dark"></option>
+                  <option value="vivid" data-t="animPalette_vivid"></option>
+                  <option value="mono" data-t="animPalette_mono"></option>
+                  <option value="earth" data-t="animPalette_earth"></option>
+                  <option value="neon" data-t="animPalette_neon"></option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="legend" for="anim-music" data-t="animMusic"></label>
+                <select id="anim-music">
+                  <option value="" data-t="animMatchStyle"></option>
+                  <option value="cinematic" data-t="animMusic_cinematic"></option>
+                  <option value="electronic" data-t="animMusic_electronic"></option>
+                  <option value="lofi" data-t="animMusic_lofi"></option>
+                  <option value="chiptune" data-t="animMusic_chiptune"></option>
+                  <option value="acoustic" data-t="animMusic_acoustic"></option>
+                  <option value="pop" data-t="animMusic_pop"></option>
+                  <option value="synthwave" data-t="animMusic_synthwave"></option>
+                  <option value="ambient" data-t="animMusic_ambient"></option>
+                  <option value="orchestral" data-t="animMusic_orchestral"></option>
+                  <option value="rock" data-t="animMusic_rock"></option>
+                  <option value="jazz" data-t="animMusic_jazz"></option>
+                  <option value="effects" data-t="animMusic_effects"></option>
+                  <option value="silent" data-t="animMusic_silent"></option>
+                </select>
+              </div>
+              <div>
+                <label class="legend" for="anim-notes" data-t="animNotes"></label>
+                <textarea id="anim-notes" rows="2" maxlength="500"></textarea>
+              </div>
+            </section>
+
             <section class="anim-card" aria-labelledby="anim-card-voice">
               <h2 id="anim-card-voice" data-t="animCardVoice"></h2>
               <div>

@@ -2,6 +2,25 @@
 // controleert dat voordat npm het versienummer ophoogt.
 const CHANGELOG = [
   {
+    version: '0.13.0',
+    date: '2026-12-22',
+    title: { en: 'Your own style per channel', nl: 'Je eigen stijl per kanaal' },
+    changes: {
+      en: [
+        'Choose the look of an animation: fourteen styles, from comic book and pixel art to cinematic and chalkboard. Or let Clipsense surprise you.',
+        'Pick the colours and the music yourself, from lo-fi and jazz to chiptune, or only sound effects or silence.',
+        'Save your choices as a theme, for example one per channel, with fixed wishes such as a mascot or your channel name.',
+        'Animations can now also be 30 seconds or a minute long.',
+      ],
+      nl: [
+        'Kies de uitstraling van een animatie: veertien stijlen, van stripboek en pixel-art tot filmisch en krijtbord. Of laat Clipsense je verrassen.',
+        'Kies zelf de kleuren en de muziek, van lo-fi en jazz tot chiptune, of alleen geluidseffecten of stilte.',
+        'Bewaar je keuzes als thema, bijvoorbeeld één per kanaal, met vaste wensen zoals een mascotte of je kanaalnaam.',
+        'Animaties kunnen nu ook 30 seconden of een minuut duren.',
+      ],
+    },
+  },
+  {
     version: '0.12.0',
     date: '2026-12-21',
     title: { en: 'Post to YouTube too', nl: 'Ook plaatsen op YouTube' },

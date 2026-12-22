@@ -256,7 +256,7 @@ async function make(project, signal) {
     size: media.SIZES[format], duration, signal, imageFiles, images: imageFiles.length,
     imageData: imageFiles.map((name) => fs.readFileSync(name)), language: settings.get().language,
     quality: aiHelp === 'light' ? 'quick' : 'best',
-    voice: project.voice, captions: Boolean(project.voice && project.captions), narration: [],
+    voice: project.voice, captions: Boolean(project.voice && project.captions), narration: [], style: project.style ?? null, palette: project.palette ?? null, music: project.music ?? null, notes: project.notes ?? '',
   };
   const version = currentVersion(project);
   spec.previousNarration = version?.narration ?? [];
@@ -351,7 +351,12 @@ async function voiceProblem(voiceId) {
   return state.installed ? null : 'animQwenMissing';
 }
 
-async function create(value, { format, duration, engine, voice: voiceId, captions = true } = {}) {
+// Een gekozen stijl, of bij "Verras me" een willekeurige.
+const pickStyle = (style) => (writer.STYLES.includes(style) ? style : writer.STYLES[Math.floor(Math.random() * writer.STYLES.length)]);
+// Kleuren en muziek: alleen bekende keuzes; anders volgen ze de stijl.
+const known = (list, value) => (list.includes(value) ? value : null);
+
+async function create(value, { format, duration, engine, voice: voiceId, captions = true, style, palette, music, notes } = {}) {
   const request = cleanRequest(value);
   if (!request) return { error: 'animNoRequest' };
   if (settings.get().aiHelp === 'local') return { error: 'animLocal' };
@@ -366,6 +371,8 @@ async function create(value, { format, duration, engine, voice: voiceId, caption
     format: format in media.SIZES ? format : '9:16', duration: DURATIONS.includes(duration) ? duration : 10,
     images: picked.length, status: 'working', error: null, versions: [], current: null, createdAt: Date.now(),
     engine: ENGINES.includes(engine) ? engine : 'auto', voice: voice.find(voiceId)?.id ?? null, captions: captions !== false,
+    style: pickStyle(style), palette: known(writer.PALETTES, palette), music: known(writer.MUSIC, music),
+    notes: String(notes ?? '').replace(/\s+/g, ' ').trim().slice(0, 500),
   };
   fs.mkdirSync(file(id, ''), { recursive: true });
   picked.forEach(({ data }, i) => fs.writeFileSync(file(id, `image-${i}.png`), data));

@@ -72,7 +72,59 @@ const animatorPage = (() => {
     };
   }
 
+  // ---------- Thema's: vaste keuzes per kanaal, bewaard op deze pc ----------
+  const MAX_THEMES = 30;
+  const readThemes = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem('animThemes') ?? '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  };
+  const writeThemes = (list) => localStorage.setItem('animThemes', JSON.stringify(list.slice(0, MAX_THEMES)));
+  const chosenTheme = () => readThemes().find(({ id }) => id === $('anim-theme').value) ?? null;
+  const setSelect = (id, value) => {
+    const box = $(id);
+    box.value = [...box.options].some((option) => option.value === (value ?? '')) ? (value ?? '') : box.options[0].value;
+  };
+
+  // Wat er nu in het formulier staat, zoals een thema het bewaart.
+  const currentLook = () => ({
+    style: $('anim-style').value, palette: $('anim-palette').value, music: $('anim-music').value, notes: $('anim-notes').value.trim().slice(0, 500),
+    voice: $('anim-voice').value, captions: $('anim-captions').checked, format: checked('anim-format'),
+  });
+
+  function applyLook(look) {
+    setSelect('anim-style', look.style);
+    setSelect('anim-palette', look.palette);
+    setSelect('anim-music', look.music);
+    $('anim-notes').value = look.notes ?? '';
+    if (look.voice !== undefined && (look.voice === '' || voiceById(look.voice))) $('anim-voice').value = look.voice;
+    if (look.captions !== undefined) $('anim-captions').checked = look.captions;
+    const format = document.querySelector(`input[name="anim-format"][value="${CSS.escape(look.format ?? '')}"]`);
+    if (format) format.checked = true;
+    renderChoices();
+  }
+
+  function renderThemes(message = '') {
+    const themes = readThemes();
+    const selected = themes.some(({ id }) => id === $('anim-theme').value) ? $('anim-theme').value : '';
+    $('anim-theme').replaceChildren(
+      Object.assign(element('option', '', t('animThemeNone')), { value: '' }),
+      ...themes.map(({ id, name }) => Object.assign(element('option', '', name), { value: id })),
+    );
+    $('anim-theme').value = selected;
+    $('anim-theme-remove').hidden = !selected;
+    $('anim-theme-save').hidden = !selected;
+    $('anim-theme-name').placeholder = t('animThemeName');
+    $('anim-theme-name').setAttribute('aria-label', t('animThemeName'));
+    $('anim-notes').placeholder = t('animNotesPlaceholder');
+    $('anim-theme-note').textContent = message || t('animThemeHint');
+  }
+
   function renderForm() {
+    renderThemes($('anim-theme-note').dataset.message ?? '');
     const average = usageText(averageUsage(nextEngine()));
     $('anim-average').hidden = !average;
     $('anim-average').textContent = average ? t('animUsageAverage', { usage: average }) : '';
@@ -262,13 +314,16 @@ const animatorPage = (() => {
     const options = {
       format: checked('anim-format'), duration: Number(checked('anim-length')), engine: $('anim-engine').value,
       voice: $('anim-voice').value || null, captions: $('anim-captions').checked,
+      style: $('anim-style').value, palette: $('anim-palette').value || null, music: $('anim-music').value || null, notes: $('anim-notes').value,
     };
+    localStorage.setItem('animLook', JSON.stringify({ style: options.style, palette: options.palette, music: options.music, notes: options.notes }));
     localStorage.setItem('animEngine', options.engine);
     localStorage.setItem('animVoice', options.voice ?? '');
     localStorage.setItem('animCaptions', options.captions ? '1' : '0');
     const { error, id } = await animator.create($('anim-request').value, options);
     $('anim-form-error').textContent = error ? t(error) : '';
     if (error) return;
+    delete $('anim-theme-note').dataset.message;
     $('anim-request').value = '';
     images = [];
     openId = id;
@@ -330,6 +385,63 @@ const animatorPage = (() => {
   $('anim-engine').value = localStorage.getItem('animEngine') ?? 'auto';
   $('anim-captions').checked = localStorage.getItem('animCaptions') !== '0';
   $('anim-engine').onchange = render;
+
+  $('anim-theme').onchange = () => {
+    const theme = chosenTheme();
+    localStorage.setItem('animTheme', theme?.id ?? '');
+    if (theme) applyLook(theme);
+    delete $('anim-theme-note').dataset.message;
+    renderThemes();
+  };
+  const showMessage = (message) => {
+    $('anim-theme-note').dataset.message = message;
+    renderThemes(message);
+  };
+  // Opslaan werkt het gekozen thema bij met wat er nu staat.
+  $('anim-theme-save').onclick = () => {
+    const theme = chosenTheme();
+    if (!theme) return;
+    writeThemes(readThemes().map((item) => (item.id === theme.id ? { ...item, ...currentLook() } : item)));
+    showMessage(t('animThemeSaved', { name: theme.name }));
+  };
+  $('anim-theme-new').onclick = () => {
+    $('anim-theme-naming').hidden = false;
+    $('anim-theme-name').value = '';
+    $('anim-theme-name').focus();
+  };
+  $('anim-theme-cancel').onclick = () => { $('anim-theme-naming').hidden = true; };
+  const createTheme = () => {
+    const name = $('anim-theme-name').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) {
+      showMessage(t('animThemeNoName'));
+      return;
+    }
+    const themes = readThemes();
+    const existing = themes.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    const theme = { ...existing, id: existing?.id ?? crypto.randomUUID(), name, ...currentLook() };
+    writeThemes(existing ? themes.map((item) => (item.id === theme.id ? theme : item)) : [...themes, theme]);
+    localStorage.setItem('animTheme', theme.id);
+    $('anim-theme-naming').hidden = true;
+    renderThemes();
+    $('anim-theme').value = theme.id;
+    showMessage(t('animThemeSaved', { name }));
+  };
+  $('anim-theme-create').onclick = createTheme;
+  $('anim-theme-name').onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      createTheme();
+    }
+  };
+  $('anim-theme-remove').onclick = () => {
+    const theme = chosenTheme();
+    if (!theme) return;
+    writeThemes(readThemes().filter(({ id }) => id !== theme.id));
+    localStorage.setItem('animTheme', '');
+    $('anim-theme').value = '';
+    delete $('anim-theme-note').dataset.message;
+    renderThemes();
+  };
   // Bij 30 seconden en langer: zeggen dat het meer tijd en tokens kost.
   for (const input of document.querySelectorAll('input[name="anim-length"]')) {
     input.onchange = () => { $('anim-length-hint').hidden = Number(checked('anim-length')) <= 20; };
@@ -340,7 +452,18 @@ const animatorPage = (() => {
   };
   loadVoices().then(() => {
     $('anim-voice').value = voiceById(localStorage.getItem('animVoice')) ? localStorage.getItem('animVoice') : '';
-    renderChoices();
+    // Het thema van de vorige keer, anders de losse keuzes van de vorige keer.
+    renderThemes();
+    const theme = readThemes().find(({ id }) => id === localStorage.getItem('animTheme'));
+    let last = {};
+    try {
+      last = JSON.parse(localStorage.getItem('animLook') ?? '{}') ?? {};
+    } catch {
+      last = {};
+    }
+    if (theme) $('anim-theme').value = theme.id;
+    applyLook(theme ?? last);
+    renderThemes();
   });
 
   $('anim-qwen-install').onclick = async () => {

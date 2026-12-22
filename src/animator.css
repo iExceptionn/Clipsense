@@ -30,6 +30,11 @@
 .anim-card .segments { width: fit-content; max-width: 100%; }
 .anim-card .segments span { padding: 6px 12px; white-space: nowrap; }
 #anim-length-hint { margin-top: 8px; }
+.anim-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.anim-card textarea { width: 100%; font-size: 14px; border: 2px solid var(--control-line); resize: vertical; }
+#anim-theme-naming { margin-top: 8px; }
+#anim-theme-naming input { flex: 1; min-width: 0; user-select: text; }
+#anim-theme-note { margin-top: 6px; }
 .anim-card .note { margin: 0; }
 @media (max-width: 1100px) {
   #anim-form { grid-template-columns: minmax(0, 1fr); }
