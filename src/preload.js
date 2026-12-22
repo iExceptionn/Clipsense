@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('clipsense', {
   animator: {
     list: () => ipcRenderer.invoke('animator:list'),
     create: (request, options) => ipcRenderer.invoke('animator:create', request, options),
-    change: (id, request) => ipcRenderer.invoke('animator:change', id, request),
+    change: (id, request, options) => ipcRenderer.invoke('animator:change', id, request, options),
     revoice: (id, options) => ipcRenderer.invoke('animator:revoice', id, options),
     choose: (id, versionId) => ipcRenderer.invoke('animator:choose', id, versionId),
     cancel: (id) => ipcRenderer.invoke('animator:cancel', id),

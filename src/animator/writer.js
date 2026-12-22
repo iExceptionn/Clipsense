@@ -217,8 +217,11 @@ async function edited(ask, spec, current, content, answerSchema, attachments = u
 
 const write = (ask, spec, wish) => ask(question(spec, [text(request(wish)), ...userImages(spec)], withVoice(spec, { title: TITLE, code: CODE })));
 
+// Een langere (of kortere) versie: hetzelfde verhaal en dezelfde stijl, opnieuw verdeeld over de nieuwe lengte.
+const lengthenRules = (lengthen, voice) => (lengthen ? `\n\nThe current module is ${lengthen.from} seconds; the new version must be ${lengthen.to} seconds. Keep the subject, the style, the characters and the colours, but ${lengthen.to > lengthen.from ? 'develop the story further with new scenes and moments instead of only slowing everything down' : 'tighten the story to its strongest moments'}. Retime every scene, the music and the sound effects to the new length, and make sure the ending still lands in the last seconds.${voice ? ' Rewrite the narration so it fits the new length.' : ''} Because nearly all timing changes, return the complete module as code with edits empty.` : '');
+
 const change = (ask, spec, wish, current, earlier) => edited(ask, spec, current,
-  `${request(wish)}${history(earlier)}${code(current)}${spec.voice ? currentNarration(spec.previousNarration) : ''}\n\nChange the current module so it does what the user now asks. Keep everything else as it is, but add a sound export when the module has none and the user did not ask for silence.${spec.voice ? ' Return the complete narration too: keep it unless the change needs other words or timing, and write one when there is none yet.' : ''} Keep the title unless the subject changes. ${EDIT_HOW}`,
+  `${request(wish)}${history(earlier)}${code(current)}${spec.voice ? currentNarration(spec.previousNarration) : ''}${lengthenRules(spec.lengthen, spec.voice)}\n\nChange the current module so it does what the user now asks. Keep everything else as it is, but add a sound export when the module has none and the user did not ask for silence.${spec.voice ? ' Return the complete narration too: keep it unless the change needs other words or timing, and write one when there is none yet.' : ''} Keep the title unless the subject changes. ${EDIT_HOW}`,
   withVoice(spec, { title: TITLE, edits: EDITS, code: REWRITE }));
 
 const repair = (ask, spec, wish, broken, error) => edited(ask, spec, broken,

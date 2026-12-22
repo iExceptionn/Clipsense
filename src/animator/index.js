@@ -141,6 +141,8 @@ function load() {
     if (!project) continue;
     // Afgesloten terwijl hij bezig was.
     if (project.status === 'working') Object.assign(project, { status: 'error', error: 'animStopped' });
+    // Vóór 0.13.1 had een animatie één lengte; elke versie onthoudt die nu zelf.
+    for (const version of project.versions ?? []) version.duration ??= project.duration;
     projects.set(id, project);
   }
 }
@@ -159,7 +161,7 @@ function view(project) {
     id: project.id, title: project.title, format: project.format, duration: project.duration, status: project.status, error: project.error,
     request: project.request, current: project.current, engine: project.engine ?? 'auto', voice: project.voice ?? null,
     captions: Boolean(project.captions), narration: (version?.narration ?? []).map(({ text }) => text),
-    versions: project.versions.map(({ id, request, usage, revoiced }) => ({ id, request, usage: usage ?? null, revoiced: Boolean(revoiced) })),
+    versions: project.versions.map(({ id, request, usage, revoiced, duration }) => ({ id, request, usage: usage ?? null, revoiced: Boolean(revoiced), duration: duration ?? project.duration })),
     video: version && pathToFileURL(file(project.id, `${version.id}.mp4`)).href,
     thumbnail: version && pathToFileURL(file(project.id, `${version.id}.jpg`)).href,
     progress: current?.id === project.id ? { step: current.step, percent: current.percent, usage: current.usage, engine: current.engine } : null,
@@ -249,13 +251,16 @@ function ownNarration(lines, previous) {
 }
 
 async function make(project, signal) {
-  const { id, duration, format } = project;
+  const { id, format } = project;
+  // Opnieuw inspreken houdt de lengte van de versie; een nieuwe versie krijgt de lengte van het project.
+  const duration = current.revoice ? (currentVersion(project)?.duration ?? project.duration) : project.duration;
   const { aiHelp } = settings.get();
   const imageFiles = Array.from({ length: project.images }, (_item, i) => file(id, `image-${i}.png`));
   const spec = {
     size: media.SIZES[format], duration, signal, imageFiles, images: imageFiles.length,
     imageData: imageFiles.map((name) => fs.readFileSync(name)), language: settings.get().language,
     quality: aiHelp === 'light' ? 'quick' : 'best',
+    lengthen: current.lengthen ?? null,
     voice: project.voice, captions: Boolean(project.voice && project.captions), narration: [], style: project.style ?? null, palette: project.palette ?? null, music: project.music ?? null, notes: project.notes ?? '',
   };
   const version = currentVersion(project);
@@ -306,17 +311,17 @@ async function make(project, signal) {
   }
   await current.tracker.finish();
   project.versions.push({
-    id: name, request, usage: current.usage, ...(spoken && { narration: spoken.lines }), ...(revoice && { revoiced: true }),
+    id: name, request, duration, usage: current.usage, ...(spoken && { narration: spoken.lines }), ...(revoice && { revoiced: true }),
   });
   project.current = name;
   project.title = String(answer.title || project.title).slice(0, 80);
 }
 
-async function start(project, revoice = null) {
+async function start(project, revoice = null, lengthen = null) {
   const controller = new AbortController();
   const choice = ENGINES.includes(project.engine) ? project.engine : 'auto';
   const engine = choice === 'auto' ? (chatgpt.getState().status === 'ready' ? 'chatgpt' : 'claude') : choice;
-  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage(), choice, engine, revoice };
+  current = { id: project.id, controller, step: null, percent: null, usage: emptyUsage(), choice, engine, revoice, lengthen };
   current.tracker = usageTracker(current);
   Object.assign(project, { status: 'working', error: null });
   save(project);
@@ -382,8 +387,8 @@ async function create(value, { format, duration, engine, voice: voiceId, caption
   return { error: null, id };
 }
 
-// Zonder nieuwe wens wordt de laatste, mislukte poging herhaald.
-async function change(id, value) {
+// Zonder nieuwe wens wordt de laatste, mislukte poging herhaald. Met een lengte wordt de nieuwe versie zo lang.
+async function change(id, value, { duration } = {}) {
   const project = get(id);
   const request = cleanRequest(value) || project.request;
   if (!request) return 'animNoRequest';
@@ -393,8 +398,13 @@ async function change(id, value) {
   const problem = await voiceProblem(project.voice);
   if (problem) return problem;
   if (current) return 'animBusy';
+  const from = currentVersion(project)?.duration ?? project.duration;
+  // Na een mislukte langere versie staat de nieuwe lengte al in het project; opnieuw proberen houdt die aan.
+  const to = DURATIONS.includes(duration) ? duration : project.duration;
+  const lengthen = to !== from ? { from, to } : null;
+  project.duration = to;
   project.request = request;
-  start(project);
+  start(project, null, lengthen);
   return null;
 }
 
@@ -419,7 +429,8 @@ async function revoice(id, { lines, voice: voiceId, captions } = {}) {
 function choose(id, versionId) {
   const project = get(id);
   if (current?.id === id || !project.versions.some((version) => version.id === versionId)) return;
-  Object.assign(project, { current: versionId, status: 'ready', error: null, request: '' });
+  const version = project.versions.find((item) => item.id === versionId);
+  Object.assign(project, { current: versionId, status: 'ready', error: null, request: '', duration: version.duration ?? project.duration });
   save(project);
   changed();
 }
@@ -536,7 +547,7 @@ module.exports = {
     const handle = (channel, action) => ipcMain.handle(`animator:${channel}`, (_event, ...args) => action(...args));
     handle('list', list);
     handle('create', create);
-    handle('change', change);
+    handle('change', (id, request, options) => change(id, request, options ?? {}));
     handle('revoice', revoice);
     handle('choose', choose);
     handle('cancel', (id) => { if (current?.id === id) current.controller.abort(); });

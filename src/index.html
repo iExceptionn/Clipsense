@@ -445,6 +445,14 @@
             <label for="anim-wish" class="legend" data-t="animWish"></label>
             <textarea id="anim-wish" rows="3" maxlength="4000"></textarea>
             <button type="submit" data-t="animChange"></button>
+            <div id="anim-longer">
+              <label for="anim-longer-to" class="legend" data-t="animLongerLabel"></label>
+              <div class="row">
+                <select id="anim-longer-to"></select>
+                <button id="anim-longer-go" type="button" data-t="animLonger"></button>
+              </div>
+              <p class="note" data-t="animLongerHint"></p>
+            </div>
           </form>
           <details id="anim-revoice">
             <summary data-t="animRevoiceTitle"></summary>
@@ -452,6 +460,10 @@
             <div class="row">
               <select id="anim-re-voice" aria-label="Voice"></select>
               <label class="check"><input type="checkbox" id="anim-re-captions"><span data-t="animCaptions"></span></label>
+            </div>
+            <div class="row">
+              <button id="anim-re-listen" type="button" data-t="animListen"></button>
+              <button id="anim-re-design" type="button" data-t="animDesignOpen"></button>
             </div>
             <label for="anim-re-lines" class="legend" data-t="animRevoiceLines"></label>
             <textarea id="anim-re-lines" rows="5" maxlength="9000"></textarea>

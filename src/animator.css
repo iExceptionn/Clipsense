@@ -60,6 +60,9 @@
 #anim-asked { max-height: 120px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 #anim-failed, #anim-change { display: grid; gap: 10px; justify-items: start; }
 #anim-change .legend { margin: 0; }
+#anim-longer { display: grid; gap: 8px; width: 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+#anim-longer select { flex: 1; min-width: 0; }
+#anim-side #anim-longer .row button { flex: initial; }
 #anim-versions .segments { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 #anim-side .row button { flex: 1; }
 

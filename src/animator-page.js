@@ -168,6 +168,7 @@ const animatorPage = (() => {
     $('anim-failed').hidden = item.status !== 'error';
     $('anim-failed').querySelector('p').textContent = item.status === 'error' ? t(item.error) : '';
     $('anim-change').hidden = working || !item.video;
+    renderLonger(item);
     $('anim-versions').hidden = working || item.versions.length < 2;
     renderRevoice(item, working);
     $('anim-versions').querySelector('.segments').replaceChildren(...item.versions.map(({ id, request, revoiced }, i) => {
@@ -175,7 +176,8 @@ const animatorPage = (() => {
       const input = element('input');
       Object.assign(input, { type: 'radio', name: 'anim-version', checked: id === item.current });
       input.onchange = () => animator.choose(item.id, id);
-      label.title = revoiced ? `${request} (${t('animRevoiced')})` : request;
+      const length = lengthLabel(item.versions[i].duration);
+      label.title = revoiced ? `${request} (${length}, ${t('animRevoiced')})` : `${request} (${length})`;
       label.append(input, element('span', '', String(i + 1)));
       return label;
     }));
@@ -200,6 +202,9 @@ const animatorPage = (() => {
     const voiced = Boolean($('anim-re-voice').value);
     $('anim-re-captions').disabled = !voiced;
     $('anim-re-lines').disabled = !voiced;
+    $('anim-re-listen').disabled = listening || !voiced;
+    if (!listening) $('anim-re-listen').textContent = t('animListen');
+    $('anim-re-design').hidden = !qwen.usable;
   }
 
   const voiceLabel = ({ name, accent, gender, custom }) => (custom
@@ -341,6 +346,25 @@ const animatorPage = (() => {
     renderForm();
   };
 
+  // Langer maken: alleen lengtes boven die van de huidige versie.
+  const LENGTHS = [10, 20, 30, 60];
+  const lengthLabel = (seconds) => (seconds === 60 ? '1 min' : `${seconds} sec`);
+  function renderLonger(item) {
+    const now = item.versions.find(({ id }) => id === item.current)?.duration ?? item.duration;
+    const longer = LENGTHS.filter((seconds) => seconds > now);
+    $('anim-longer').hidden = !longer.length;
+    const chosen = Number($('anim-longer-to').value);
+    $('anim-longer-to').replaceChildren(...longer.map((seconds) => Object.assign(element('option', '', lengthLabel(seconds)), { value: seconds })));
+    if (longer.includes(chosen)) $('anim-longer-to').value = String(chosen);
+  }
+  $('anim-longer-go').onclick = async () => {
+    const duration = Number($('anim-longer-to').value);
+    const wish = $('anim-wish').value.trim() || t('animLongerWish', { length: lengthLabel(duration) });
+    const error = await animator.change(openId, wish, { duration });
+    $('anim-error').textContent = error ? t(error) : '';
+    if (!error) $('anim-wish').value = '';
+  };
+
   async function change(request) {
     const error = await animator.change(openId, request);
     $('anim-error').textContent = error ? t(error) : '';
@@ -352,7 +376,10 @@ const animatorPage = (() => {
     else $('anim-error').textContent = t('animNoRequest');
   };
   $('anim-failed').querySelector('button').onclick = () => change('');
-  $('anim-re-voice').onchange = renderRevoiceFields;
+  $('anim-re-voice').onchange = () => {
+    sample.pause();
+    renderRevoiceFields();
+  };
   $('anim-re-go').onclick = async () => {
     const error = await animator.revoice(openId, {
       voice: $('anim-re-voice').value || null, captions: $('anim-re-captions').checked, lines: $('anim-re-lines').value.split('\n'),
@@ -493,9 +520,14 @@ const animatorPage = (() => {
     dialog.querySelector('.meter').hidden = !busy;
     dialog.querySelector('.meter > i').style.width = `${qwenProgress?.percent ?? 0}%`;
   }
-  $('anim-design-open').onclick = () => {
+  // Het venster hoort bij het formulier of bij het paneel om de voice-over aan te passen.
+  let designTarget = 'anim-voice';
+  $('anim-design-open').onclick = () => openDesign('anim-voice', $('anim-form-error'));
+  $('anim-re-design').onclick = () => openDesign('anim-re-voice', $('anim-error'));
+  function openDesign(target, errorBox) {
+    designTarget = target;
     if (!qwen.installed) {
-      $('anim-form-error').textContent = t('animQwenMissing');
+      errorBox.textContent = t('animQwenMissing');
       return;
     }
     $('anim-design-examples').replaceChildren(...window.STRINGS[state.language].animDesignExamples.map((example) => {
@@ -540,9 +572,20 @@ const animatorPage = (() => {
     $('anim-design-name').value = '';
     $('anim-design-text').value = '';
     dialog.close();
-    await loadVoices();
-    $('anim-voice').value = id;
-    renderChoices();
+    if (designTarget === 'anim-re-voice') {
+      // loadVoices bouwt het paneel opnieuw op; aangepaste tekst en ondertitels blijven staan.
+      const lines = $('anim-re-lines').value;
+      const captions = $('anim-re-captions').checked;
+      await loadVoices();
+      $('anim-re-voice').value = id;
+      $('anim-re-lines').value = lines;
+      $('anim-re-captions').checked = captions;
+      renderRevoiceFields();
+    } else {
+      await loadVoices();
+      $('anim-voice').value = id;
+      renderChoices();
+    }
   };
   dialog.onclose = () => {
     $('anim-design-audio').pause();
@@ -550,19 +593,26 @@ const animatorPage = (() => {
     if (designing) animator.qwenCancel();
   };
 
-  $('anim-listen').onclick = async () => {
+  // Een voorbeeld van de gekozen stem, in het formulier of in het paneel van een gemaakte video.
+  let listenButton = null;
+  async function listen(select, button, errorBox) {
     listening = true;
+    listenButton = button;
     renderChoices();
-    $('anim-listen').textContent = t('animListenLoading');
-    const { error, url } = await animator.voiceSample($('anim-voice').value);
+    renderRevoiceFields();
+    button.textContent = t('animListenLoading');
+    const { error, url } = await animator.voiceSample($(select).value);
     listening = false;
     renderChoices();
-    $('anim-form-error').textContent = error ? t(error) : '';
+    renderRevoiceFields();
+    errorBox.textContent = error ? t(error) : '';
     if (url) {
       sample.src = url;
       sample.play();
     }
-  };
+  }
+  $('anim-listen').onclick = () => listen('anim-voice', $('anim-listen'), $('anim-form-error'));
+  $('anim-re-listen').onclick = () => listen('anim-re-voice', $('anim-re-listen'), $('anim-error'));
 
   animator.onEvent((event) => {
     if (event.type === 'qwen-progress') {
@@ -570,7 +620,7 @@ const animatorPage = (() => {
       renderQwen();
       if (designing) renderDesign(t('animDesignWorking'));
     } else if (event.type === 'voice-download') {
-      if (listening && event.percent != null) $('anim-listen').textContent = t('animListenDownload', { percent: event.percent });
+      if (listening && listenButton && event.percent != null) listenButton.textContent = t('animListenDownload', { percent: event.percent });
     } else if (event.type === 'progress') {
       const item = items.find(({ id }) => id === event.id);
       if (!item) return;
